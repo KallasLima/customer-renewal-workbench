@@ -1,0 +1,139 @@
+import assert from 'node:assert/strict';
+import { test } from 'node:test';
+import { accounts } from '../src/seed';
+import { decodeWorkspace, encodeWorkspace } from '../src/storage';
+import {
+  adoptionText, assess, createPlan, dateOnSample, interventionRecommendations,
+  queueFor, SAMPLE_DAY, updateEvidence, usedSlots, validatePlan,
+} from '../src/workbench';
+import type { Account, PlanDraft, QueueEntry, Workspace } from '../src/workbench';
+
+function account(id: string): Account {
+  const value = accounts.find((item) => item.id === id);
+  assert.ok(value);
+  return value;
+}
+
+function entry(id: string, workspace: Workspace = {}): QueueEntry {
+  const value = queueFor(accounts, workspace).find((item) => item.account.id === id);
+  assert.ok(value);
+  return value;
+}
+
+const coveDraft = {
+  kind: 'intervention',
+  action: 'support',
+  owner: 'Maya Chen',
+  followUp: dateOnSample(2),
+  note: 'Confirm the recovery ETA.',
+} as const satisfies PlanDraft;
+
+test('two recommendations reflect urgency and an actionable problem, independent of contract value', () => {
+  const queue = queueFor(accounts, {});
+  assert.deepEqual(queue.map((item) => item.account.id), ['ember', 'cove', 'beacon', 'drift', 'atlas', 'field']);
+  assert.deepEqual(interventionRecommendations(queue, {}).map((item) => item.account.id), ['ember', 'cove']);
+  assert.equal(account('atlas').annualValue, 100_000);
+  assert.equal(entry('atlas').assessment.attention, 'monitor');
+  assert.deepEqual([entry('ember').assessment.action, entry('cove').assessment.action, entry('beacon').assessment.action], ['budget', 'support', 'sponsor']);
+  assert.equal(adoptionText(entry('beacon').evidence), '70% → 20%');
+});
+
+test('Cove retains conflicting evidence; Drift keeps missing usage distinct from zero', () => {
+  const cove = entry('cove');
+  assert.equal(cove.evidence.adoption, 80);
+  assert.equal(cove.evidence.sponsor, 'positive');
+  assert.equal(cove.evidence.support, 'critical');
+  assert.match(cove.assessment.conflict ?? '', /strong adoption.*positive sponsor.*critical/i);
+  const drift = entry('drift');
+  assert.equal(drift.evidence.adoption, null);
+  assert.equal(adoptionText(drift.evidence), 'Unknown');
+  assert.equal(drift.assessment.attention, 'verify');
+  assert.equal(drift.assessment.action, 'data');
+  const reportedZero = { ...drift.evidence, reporting: 'reported', adoption: 0 } as const;
+  assert.equal(adoptionText(reportedZero), '0%');
+  assert.equal(assess({ ...drift.account, daysToRenewal: 14 }, reportedZero).attention, 'intervene');
+});
+
+test('inclusive urgency and evidence thresholds are explicit', () => {
+  const cove = account('cove');
+  assert.equal(assess({ ...cove, daysToRenewal: 30 }, cove.evidence).attention, 'intervene');
+  assert.equal(assess({ ...cove, daysToRenewal: 31 }, cove.evidence).attention, 'monitor');
+
+  const atlas = account('atlas');
+  const adoption = { ...atlas.evidence, adoption: 40, previousAdoption: 65 };
+  assert.equal(assess({ ...atlas, daysToRenewal: 14 }, adoption).attention, 'intervene');
+  assert.equal(assess({ ...atlas, daysToRenewal: 15 }, adoption).attention, 'monitor');
+  assert.equal(assess({ ...atlas, daysToRenewal: 14 }, { ...adoption, previousAdoption: 64 }).attention, 'monitor');
+  assert.equal(assess({ ...atlas, daysToRenewal: 14 }, { ...adoption, adoption: 39, previousAdoption: null }).attention, 'intervene');
+
+  const open = { ...atlas.evidence, support: 'open' } as const;
+  assert.equal(assess({ ...atlas, daysToRenewal: 7 }, open).attention, 'intervene');
+  assert.equal(assess({ ...atlas, daysToRenewal: 8 }, open).attention, 'monitor');
+});
+
+test('validation requires a fitting action, owner and real follow-up within the renewal window', () => {
+  const cove = entry('cove');
+  assert.deepEqual(Object.keys(validatePlan({ ...coveDraft, action: '', owner: '   ', followUp: '' }, cove, {})), [
+    'action', 'owner', 'followUp',
+  ]);
+  assert.ok(validatePlan({ ...coveDraft, followUp: '2026-02-31' }, cove, {}).followUp);
+  assert.ok(validatePlan({ ...coveDraft, followUp: dateOnSample(-1) }, cove, {}).followUp);
+  assert.ok(validatePlan({ ...coveDraft, followUp: dateOnSample(22) }, cove, {}).followUp);
+  assert.deepEqual(validatePlan({ ...coveDraft, followUp: SAMPLE_DAY }, cove, {}), {});
+  assert.deepEqual(validatePlan({ ...coveDraft, followUp: dateOnSample(21) }, cove, {}), {});
+});
+
+test('information work leaves capacity available and simulated completion keeps the slot used', () => {
+  const drift = entry('drift');
+  const info = createPlan({ ...coveDraft, kind: 'information', action: 'data' }, drift);
+  const cove = createPlan(coveDraft, entry('cove'));
+  const ember = createPlan({ ...coveDraft, action: 'budget' }, entry('ember'));
+  const state: Workspace = { drift: { plan: info }, cove: { plan: { ...cove, status: 'completed' } }, ember: { plan: ember } };
+  assert.equal(usedSlots({ drift: { plan: info } }), 0);
+  assert.equal(usedSlots(state), 2);
+  assert.deepEqual(interventionRecommendations(queueFor(accounts, state), state), []);
+  assert.ok(validatePlan({ ...coveDraft, action: 'sponsor' }, entry('beacon'), state).capacity);
+  assert.equal(validatePlan(coveDraft, entry('cove', state), state).capacity, undefined);
+});
+
+test('resolving Cove’s issue changes attention, keeps the original plan evidence and survives storage round-trip', () => {
+  const cove = entry('cove');
+  const plan = createPlan(coveDraft, cove);
+  const before: Workspace = { cove: { plan } };
+  const edit = { ...cove.evidence, support: 'resolved' } as const;
+  const after = updateEvidence(before, entry('cove', before), edit);
+  const restored = decodeWorkspace(encodeWorkspace(after), accounts);
+  const persisted = entry('cove', restored);
+  assert.equal(persisted.assessment.attention, 'monitor');
+  assert.equal(persisted.evidence.support, 'resolved');
+  assert.ok(persisted.plan?.basis.includes('Support · Critical issue open'));
+  assert.equal(persisted.plan?.owner, 'Maya Chen');
+  assert.equal(persisted.plan?.followUp, dateOnSample(2));
+  assert.equal(persisted.updates[0].from, 'intervene');
+  assert.equal(persisted.updates[0].to, 'monitor');
+  assert.equal(updateEvidence(restored, persisted, edit), restored);
+});
+
+test('unsupported or malformed saved data is reported without breaking the seed loader', () => {
+  assert.deepEqual(decodeWorkspace(null, accounts), {});
+  assert.throws(() => decodeWorkspace('{', accounts));
+  assert.throws(() => decodeWorkspace('{"version":2,"accounts":{}}', accounts));
+  assert.throws(() => decodeWorkspace('{"version":1,"accounts":{"drift":{"evidence":{"adoption":0}}}}', accounts));
+});
+
+test('changing a saved action records the current evidence while editing a due date preserves the original decision', () => {
+  const cove = entry('cove');
+  const plan = createPlan(coveDraft, cove);
+  const before: Workspace = { cove: { plan } };
+  const changed = updateEvidence(before, entry('cove', before), {
+    ...cove.evidence, support: 'resolved', budget: 'pending',
+  });
+  const current = entry('cove', changed);
+  const rescheduled = createPlan({ ...coveDraft, followUp: dateOnSample(3) }, current);
+  assert.deepEqual(rescheduled.basis, plan.basis);
+  assert.equal(rescheduled.savedAt, plan.savedAt);
+  const budgetPlan = createPlan({ ...coveDraft, action: 'budget' }, current);
+  assert.ok(budgetPlan.basis.includes('Support · Issue resolved'));
+  assert.ok(budgetPlan.basis.includes('Budget · Approval pending'));
+  assert.match(budgetPlan.hypothesis, /approval timeline/i);
+});
