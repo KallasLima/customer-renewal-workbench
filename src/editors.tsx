@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { useRef, useState } from 'react';
 import type { FormEvent } from 'react';
 import { ArrowLeft, CalendarDays, Save } from 'lucide-react';
 import {
@@ -8,12 +8,10 @@ import {
 import type { Action, Evidence, PlanDraft, PlanErrors, PlanKind, QueueEntry } from './workbench';
 
 function EditorTitle({ title, onCancel }: { title: string; onCancel: () => void }) {
-  const heading = useRef<HTMLHeadingElement>(null);
-  useEffect(() => { heading.current?.focus(); }, []);
   return (
     <>
       <button className="back-button" type="button" onClick={onCancel}><ArrowLeft size={15} aria-hidden="true" /> Account details</button>
-      <h3 className="editor-title" ref={heading} tabIndex={-1}>{title}</h3>
+      <h2 className="editor-title" id="editor-title" tabIndex={-1}>{title}</h2>
     </>
   );
 }

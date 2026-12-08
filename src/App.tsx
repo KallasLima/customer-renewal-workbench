@@ -1,4 +1,5 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState } from 'react';
+import type { MouseEvent } from 'react';
 import { ArrowUpRight, CalendarDays, Check, ChevronDown, CircleHelp, ClipboardList, Pencil, TrendingUp, X } from 'lucide-react';
 import { accounts } from './seed';
 import { AccountMark, AccountQueue, AttentionPill, CapacityBand, StorageWarning } from './components';
@@ -12,7 +13,7 @@ import {
 } from './workbench';
 import type { Evidence, Plan, PlanDraft, PlanErrors, QueueEntry, Workspace } from './workbench';
 
-type Panel = 'details' | 'intervention' | 'information' | 'evidence';
+type EditorMode = 'intervention' | 'information' | 'evidence';
 
 function loadWorkspace(): { workspace: Workspace; warning: string } {
   try {
@@ -138,9 +139,11 @@ export function App() {
   const [selectedId, setSelectedId] = useState(chooseInitialAccount);
   const [filter, setFilter] = useState<QueueFilter>('all');
   const [search, setSearch] = useState('');
-  const [panel, setPanel] = useState<Panel>('details');
+  const [editor, setEditor] = useState<{ mode: EditorMode; revision: number }>();
   const [notice, setNotice] = useState('');
   const detail = useRef<HTMLElement>(null);
+  const drawer = useRef<HTMLDialogElement>(null);
+  const drawerOpener = useRef<HTMLButtonElement>(null);
   const { workspace, warning } = loaded;
   const queue = queueFor(accounts, workspace);
   const entry = queue.find((item) => item.account.id === selectedId)!;
@@ -158,6 +161,14 @@ export function App() {
     return () => window.removeEventListener('storage', sync);
   }, []);
 
+  useLayoutEffect(() => {
+    const dialog = drawer.current;
+    if (!editor || !dialog || dialog.open) return;
+    dialog.showModal();
+    dialog.scrollTop = 0;
+    dialog.querySelector<HTMLElement>('#editor-title')?.focus({ preventScroll: true });
+  }, [editor]);
+
   function commit(next: Workspace) {
     try {
       window.localStorage.setItem(STORAGE_KEY, encodeWorkspace(next));
@@ -173,24 +184,39 @@ export function App() {
       url.searchParams.set('account', id);
       window.history.replaceState(null, '', url);
       setSelectedId(id);
-      setPanel('details');
       setNotice('');
     }
-    if (viaKeyboard || window.matchMedia('(max-width: 900px)').matches) {
-      requestAnimationFrame(() => detail.current?.focus());
+    const stacked = window.matchMedia('(max-width: 900px)').matches;
+    if (viaKeyboard || stacked) {
+      requestAnimationFrame(() => {
+        const target = detail.current;
+        if (!target) return;
+        target.focus({ preventScroll: true });
+        if (stacked && target.getBoundingClientRect().top >= window.innerHeight) {
+          target.scrollIntoView({ block: 'start' });
+        }
+      });
     }
   }
 
-  function open(next: Panel) {
+  function openEditor(mode: EditorMode, event: MouseEvent<HTMLButtonElement>) {
+    drawerOpener.current = event.currentTarget;
     setNotice('');
-    setPanel(next);
-    if (next === 'details') requestAnimationFrame(() => detail.current?.focus());
+    setEditor((current) => ({ mode, revision: (current?.revision ?? 0) + 1 }));
+  }
+
+  function closeEditor() {
+    drawer.current?.close();
+  }
+
+  function restoreEditorFocus() {
+    const opener = drawerOpener.current;
+    (opener?.isConnected ? opener : detail.current)?.focus({ preventScroll: true });
   }
 
   function finish(message: string) {
     setNotice(message);
-    setPanel('details');
-    requestAnimationFrame(() => detail.current?.focus());
+    if (drawer.current?.open) closeEditor();
   }
 
   function savePlan(draft: PlanDraft): PlanErrors {
@@ -229,7 +255,7 @@ export function App() {
 
   const interventionButton = canEditIntervention && (
     <button className={'button ' + (recommendInformation ? 'button--secondary' : 'button--primary')} type="button"
-      onClick={() => open('intervention')}>
+      aria-haspopup="dialog" onClick={(event) => openEditor('intervention', event)}>
       {plan?.kind === 'intervention' ? 'Edit intervention' : 'Plan intervention'} <ArrowUpRight size={16} aria-hidden="true" />
     </button>
   );
@@ -239,7 +265,10 @@ export function App() {
       <a className="skip-link" href="#main">Skip to workbench</a>
       <header className="site-header">
         <div className="header-inner">
-          <div className="brand"><span className="brand-mark"><TrendingUp size={20} aria-hidden="true" /></span><span>Renewal Workbench</span></div>
+          <div className="brand">
+            <span className="brand-mark"><TrendingUp size={20} aria-hidden="true" /></span>
+            <div className="brand-text"><span>Renewal Workbench</span><span className="brand-credit">Built by Kallas Lima</span></div>
+          </div>
           <div className="header-actions"><span className="sample-tag"><i /> Sample workspace</span><PriorityGuide /></div>
         </div>
       </header>
@@ -257,47 +286,62 @@ export function App() {
           <AccountQueue entries={queue} visible={visible} filter={filter} search={search}
             activeId={selectedId} onFilter={setFilter} onSearch={setSearch} onSelect={select} />
           <aside className="detail surface" id="account-detail" tabIndex={-1} ref={detail} aria-labelledby="detail-title">
-            <div className="detail-heading">
-              <div className="detail-identity"><AccountMark /><h2 id="detail-title">{account.name}</h2></div>
-              <AttentionPill attention={assessment.attention} />
+            <div className="detail-content" key={account.id}>
+              <div className="detail-heading">
+                <div className="detail-identity"><AccountMark /><h2 id="detail-title">{account.name}</h2></div>
+                <AttentionPill attention={assessment.attention} />
+              </div>
+              <dl className="account-summary">
+                <div><dt>Annual contract</dt><dd>{dollars.format(account.annualValue)}</dd></div>
+                <div><dt>Renewal date</dt><dd>{displayDate(dateOnSample(account.daysToRenewal))} <span>· {account.daysToRenewal} days</span></dd></div>
+              </dl>
+              <EvidencePanel entry={entry} />
+              <section className="hypothesis" aria-labelledby="hypothesis-title">
+                <h3 id="hypothesis-title">Working hypothesis</h3>
+                <p>{assessment.hypothesis}</p>
+              </section>
+              {plan && <SavedPlan plan={plan} onComplete={completeFollowUp} />}
+              <div className="detail-actions">
+                {!recommendInformation && interventionButton}
+                {canRequestInformation && (
+                  <button className={'button ' + (recommendInformation ? 'button--primary' : 'button--secondary')} type="button"
+                    aria-haspopup="dialog" onClick={(event) => openEditor('information', event)}>
+                    {plan?.kind === 'information' ? 'Edit request' : 'Request information'}
+                  </button>
+                )}
+                {recommendInformation && interventionButton}
+                <button className="button button--quiet" type="button" aria-haspopup="dialog" onClick={(event) => openEditor('evidence', event)}>
+                  <Pencil size={14} aria-hidden="true" /> Update signals
+                </button>
+              </div>
+              {!canIntervene && <p className="capacity-note">Both manager intervention slots are allocated.</p>}
+              <EvidenceHistory entry={entry} />
             </div>
-            <dl className="account-summary">
-              <div><dt>Annual contract</dt><dd>{dollars.format(account.annualValue)}</dd></div>
-              <div><dt>Renewal date</dt><dd>{displayDate(dateOnSample(account.daysToRenewal))} <span>· {account.daysToRenewal} days</span></dd></div>
-            </dl>
-            {notice && <p className="notice" role="status"><Check size={17} aria-hidden="true" />{notice}</p>}
-            {panel === 'details' && (
-              <>
-                <EvidencePanel entry={entry} />
-                <section className="hypothesis" aria-labelledby="hypothesis-title">
-                  <h3 id="hypothesis-title">Working hypothesis</h3>
-                  <p>{assessment.hypothesis}</p>
-                </section>
-                {plan && <SavedPlan plan={plan} onComplete={completeFollowUp} />}
-                <div className="detail-actions">
-                  {!recommendInformation && interventionButton}
-                  {canRequestInformation && (
-                    <button className={'button ' + (recommendInformation ? 'button--primary' : 'button--secondary')} type="button" onClick={() => open('information')}>
-                      {plan?.kind === 'information' ? 'Edit request' : 'Request information'}
-                    </button>
-                  )}
-                  {recommendInformation && interventionButton}
-                  <button className="button button--quiet" type="button" onClick={() => open('evidence')}><Pencil size={14} aria-hidden="true" /> Update signals</button>
-                </div>
-                {!canIntervene && <p className="capacity-note">Both manager intervention slots are allocated.</p>}
-                <EvidenceHistory entry={entry} />
-              </>
-            )}
-            {(panel === 'intervention' || panel === 'information') && (
-              <PlanEditor key={account.id + panel} entry={entry} kind={panel} onSave={savePlan} onCancel={() => open('details')} />
-            )}
-            {panel === 'evidence' && (
-              <EvidenceEditor key={account.id} evidence={evidence} onSave={saveEvidence} onCancel={() => open('details')} />
-            )}
           </aside>
         </div>
-        <footer className="app-footer">Fictional accounts. Plans and signal updates stay in this browser.</footer>
+        <footer className="app-footer">
+          <span>Fictional accounts. Plans and signal updates stay in this browser.</span>
+          <span>Built by <strong>Kallas Lima</strong></span>
+        </footer>
       </main>
+      <dialog className="editor-drawer" ref={drawer} aria-labelledby="editor-title" onClose={restoreEditorFocus}>
+        {editor && (
+          <div className="editor-drawer-content" key={editor.revision}>
+            <div className="editor-account"><AccountMark /><strong>{account.name}</strong><AttentionPill attention={assessment.attention} /></div>
+            {editor.mode === 'evidence'
+              ? <EvidenceEditor evidence={evidence} onSave={saveEvidence} onCancel={closeEditor} />
+              : <PlanEditor entry={entry} kind={editor.mode} onSave={savePlan} onCancel={closeEditor} />}
+          </div>
+        )}
+      </dialog>
+      <div className="notice-area" role="status">
+        {notice && (
+          <div className="notice" key={notice}>
+            <Check size={17} aria-hidden="true" /><span>{notice}</span>
+            <button className="icon-button" type="button" aria-label="Dismiss notification" onClick={() => setNotice('')}><X size={15} aria-hidden="true" /></button>
+          </div>
+        )}
+      </div>
     </>
   );
 }

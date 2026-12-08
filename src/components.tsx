@@ -46,7 +46,7 @@ export function CapacityBand({
       <div className="capacity-slots">
         {slots.map(({ entry, allocated: taken }, index) => entry ? (
           <button key={index} type="button" className="capacity-slot" onClick={() => select(entry.account.id)}>
-            <span className="slot-copy">
+            <span className="slot-copy" key={entry.account.id}>
               <small>{taken ? (entry.plan?.status === 'completed' ? 'Follow-up completed' : 'Allocated') : 'Recommended'}</small>
               <strong>{entry.account.name}</strong>
               <span>{taken && entry.plan ? entry.plan.owner + ' · ' + displayDate(entry.plan.followUp) : entry.assessment.reason}</span>
@@ -114,7 +114,7 @@ export function AccountQueue({
           <button className="button button--secondary" type="button" onClick={() => { onFilter('all'); onSearch(''); }}>Clear filters</button>
         </div>
       ) : (
-        <div className="table-scroll">
+        <div className="table-scroll" key={filter}>
           <table className="accounts-table">
             <caption className="sr-only">Renewal timing, annual contract value, weekly adoption and attention by account</caption>
             <thead><tr>

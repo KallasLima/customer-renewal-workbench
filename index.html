@@ -5,11 +5,40 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <meta name="theme-color" content="#f6f7f3" />
     <meta name="description" content="A renewal queue for customer success teams to turn account evidence into focused follow-up." />
+    <meta name="author" content="Kallas Lima" />
     <title>Renewal Workbench</title>
     <link rel="icon" href="./favicon.svg" type="image/svg+xml" />
+    <style>
+      .startup {
+        position: fixed;
+        inset: 0;
+        display: grid;
+        place-content: center;
+        justify-items: center;
+        gap: 14px;
+        background: #f4f6f1;
+        color: #1d4939;
+        font: 600 14px system-ui, sans-serif;
+      }
+      .startup::before {
+        width: 25px;
+        height: 25px;
+        border: 2px solid #cdddcf;
+        border-top-color: #1d4939;
+        border-radius: 50%;
+        content: "";
+        animation: startup-spin 720ms linear infinite;
+      }
+      @keyframes startup-spin { to { transform: rotate(1turn); } }
+      @media (prefers-reduced-motion: reduce) {
+        .startup::before { animation: none; }
+      }
+    </style>
+    <noscript><style>.startup { display: none; }</style></noscript>
   </head>
   <body>
-    <div id="root"></div>
+    <div id="root"><div class="startup" role="status">Loading workbench…</div></div>
+    <noscript>Enable JavaScript to open Renewal Workbench.</noscript>
     <script type="module" src="/src/main.tsx"></script>
   </body>
 </html>
