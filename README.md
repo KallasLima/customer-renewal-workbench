@@ -2,6 +2,8 @@
 
 A customer success manager can scan renewal evidence, allocate two intervention slots for the sample week, and give the account owner a clear next step with a follow-up date.
 
+[Open the public prototype](https://kallaslima.github.io/customer-renewal-workbench/)
+
 The buyer is the Head of Customer Success at a fictional B2B subscription business. The manager normally pieces together renewal dates, usage and support from separate spreadsheets. The workbench puts those facts beside sponsor and budget signals, a working hypothesis, and the plan the manager records. The account owner’s follow-up is simulated in the same app.
 
 ## Try the reviewer path
@@ -52,8 +54,8 @@ React and TypeScript power one static page. Vite builds it for GitHub Pages. The
 ## Verification and limits
 
 - The automated suite covers the six-account ordering, two-slot policy, unknown versus reported zero usage, conflicting evidence, inclusive timing and adoption boundaries, required plan fields, resolution-driven attention changes, and persistence format.
-- The reviewer path above is a reproducible browser check. It exercises the primary task, validation, storage after reload and a meaningful exception. No actual outreach happens when completing the simulated follow-up.
-- This is a single-browser, fixed-week simulation. Cross-device persistence, simultaneous writers, auth, real notifications, usage and support integrations, a churn model and bulk CRM work are outside scope. The sample does not establish causality, business impact or recommended policy for a real portfolio. With a customer pilot, the next step would be to test the rules against real account histories and review disagreements with CSMs before automating triage.
+- The signed-out Chromium check on the public deployment covered the Cove and Drift comparison, the missing-date error, saving and reloading a plan, resolving the critical issue, the simulated owner follow-up, the two-slot limit and clearing an empty search. A local 390px viewport check exercised the narrow layout and keyboard account selection.
+- Firefox and Safari were not manually tested. This is a single-browser, fixed-week simulation. Cross-device persistence, simultaneous writers, auth, real notifications, usage and support integrations, a churn model and bulk CRM work are outside scope. The sample does not establish causality, business impact or recommended policy for a real portfolio. With a customer pilot, the next step would be to test the rules against real account histories and review disagreements with CSMs before automating triage.
 
 ## AI assistance
 
