@@ -30,7 +30,7 @@ export function PlanEditor({
 }) {
   const { account, plan, assessment } = entry;
   const previous = plan?.kind === kind && plan.status === 'scheduled' ? plan : undefined;
-  const actions = availableActions(kind, assessment);
+  const actions = availableActions(kind, entry);
   const draft = previous ?? {
     kind,
     action: actions.includes(assessment.action) ? assessment.action : '',

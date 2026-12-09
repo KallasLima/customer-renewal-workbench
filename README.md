@@ -13,7 +13,8 @@ Open the deployed app in a fresh browser. The sample day is December 8, 2026. Al
 1. Start with **Cove**. It has 80% adoption and a positive sponsor alongside one critical open support issue. With 21 days to renewal, the queue recommends escalating that issue. The working hypothesis is that it could delay renewal.
 2. Open **Drift**. Its usage reporting failed and sponsor sentiment is unknown. Both gaps remain visible. Use **Request information** to assign a reporting check to the owner without taking a manager slot.
 3. Return to **Cove** and click **Plan intervention**. Try saving with the follow-up date blank. Then keep the suggested support action, add a follow-up such as December 10 and save. The plan, owner and date appear next to the live evidence. The capacity display changes to **1 of 2 allocated**. Reload and expand **Evidence when planned** to see the preserved snapshot.
-4. On Cove, choose **Update signals**, set **Support status** to **Issue resolved**, and save. Attention changes from **Act now** to **Monitor**. The current signal, the change history and the evidence captured with the plan remain available. **Simulate owner follow-up** records completion without outreach. Search for a nonexistent account to see the no-match state.
+4. On Cove, choose **Update signals**, set **Support status** to **Issue resolved**, and save. Attention changes from **Act now** to **Monitor**. Reload again and confirm the current signal, the change history and the evidence captured with the plan are still available. **Simulate owner follow-up** records completion without outreach.
+5. Record Ember’s budget follow-up to fill the second slot. Open Beacon to see the capacity message. Search for a nonexistent account to see the no-match state, then use **Clear filters** to recover.
 
 The editors open inside the account pane. **Account details**, **Cancel**, and **Escape** return to the details at the same page position. Interface animations respect the browser’s reduced-motion setting.
 
@@ -31,7 +32,7 @@ The six fictional sample accounts represent competing decisions in a larger port
 
 Within a priority group, nearer renewal comes first, then account name for a stable tie. These cutoffs are demo policy, not calibrated predictions. Ember ranks first because its renewal is 7 days away and the sponsor reports pending budget approval. Cove comes next because a critical support escalation gives the manager an actionable path. Beacon is still flagged, with a steep usage decline and an unreachable sponsor. Atlas has the largest contract, with no immediate concern in the sample evidence.
 
-Recommendations leave the choice with the manager. A recorded intervention uses one of this week’s two slots, including after simulated completion. An information request is delegated to the account owner and uses no slot. There is one current plan per account. A scheduled information request can be promoted to an intervention when an appropriate action is identified. A completed intervention remains in the sample week.
+Recommendations leave the choice with the manager. The editor offers actions supported by the current evidence and a general renewal check-in. A saved action remains available when editing its schedule or owner. A recorded intervention uses one of this week’s two slots, including after simulated completion. An information request is delegated to the account owner and uses no slot. There is one current plan per account. A scheduled information request can be promoted to an intervention when an appropriate action is identified. A completed intervention remains in the sample week.
 
 A signal is an observed fact, the hypothesis is an explanation to verify, and a plan is the action, owner and due date the manager selects. Unknown usage remains distinct from reported 0%. High adoption or positive feedback cannot cancel a critical support signal.
 
@@ -55,7 +56,7 @@ React and TypeScript power one static page. Vite builds it for GitHub Pages. The
 
 ## Verification and limits
 
-- The automated suite covers the six-account ordering, two-slot policy, unknown versus reported zero usage, conflicting evidence, inclusive timing and adoption boundaries, required plan fields, resolution-driven attention changes, and persistence format.
+- The automated suite covers the six-account ordering, two-slot policy, unknown versus reported zero usage, conflicting evidence, inclusive timing and adoption boundaries, evidence-based action choices, required plan fields, resolution-driven attention changes, and persistence format.
 - The signed-out Chromium check on the public deployment covered the Cove and Drift comparison, the missing-date error, saving and reloading a plan, resolving the critical issue, the simulated owner follow-up, the two-slot limit and clearing an empty search. A local 390px viewport check exercised the narrow layout and keyboard account selection.
 - Firefox and Safari were not manually tested. This is a single-browser, fixed-week simulation. Cross-device persistence, simultaneous writers, auth, real notifications, usage and support integrations, a churn model and bulk CRM work are outside scope. The sample does not establish causality, business impact or recommended policy for a real portfolio. With a customer pilot, the next step would be to test the rules against real account histories and review disagreements with CSMs before automating triage.
 

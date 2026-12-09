@@ -3,7 +3,7 @@ import { test } from 'node:test';
 import { accounts } from '../src/seed';
 import { decodeWorkspace, encodeWorkspace } from '../src/storage';
 import {
-  adoptionText, assess, createPlan, dateOnSample, interventionRecommendations,
+  adoptionText, assess, availableActions, createPlan, dateOnSample, interventionRecommendations,
   queueFor, SAMPLE_DAY, updateEvidence, usedSlots, validatePlan,
 } from '../src/workbench';
 import type { Account, PlanDraft, QueueEntry, Workspace } from '../src/workbench';
@@ -83,6 +83,22 @@ test('validation requires a fitting action, owner and real follow-up within the 
   assert.deepEqual(validatePlan({ ...coveDraft, followUp: dateOnSample(21) }, cove, {}), {});
 });
 
+test('action choices follow evidence and the saved hypothesis follows the selected action', () => {
+  const atlas = entry('atlas');
+  assert.deepEqual(availableActions('intervention', atlas), ['renewal']);
+  assert.ok(validatePlan(coveDraft, atlas, {}).action);
+  assert.deepEqual(availableActions('information', atlas), ['context']);
+  assert.deepEqual(availableActions('information', entry('drift')), ['data', 'sentiment', 'context']);
+
+  const beacon = entry('beacon');
+  assert.deepEqual(availableActions('intervention', beacon), ['sponsor', 'adoption', 'renewal']);
+  const adoptionPlan = { ...coveDraft, action: 'adoption' } as const;
+  assert.deepEqual(validatePlan(adoptionPlan, beacon, {}), {});
+  const saved = createPlan(adoptionPlan, beacon);
+  assert.match(saved.hypothesis, /struggling to adopt/i);
+  assert.ok(saved.basis.includes('Weekly adoption · 70% → 20%'));
+});
+
 test('information work leaves capacity available and simulated completion keeps the slot used', () => {
   const drift = entry('drift');
   const info = createPlan({ ...coveDraft, kind: 'information', action: 'data' }, drift);
@@ -130,6 +146,7 @@ test('changing a saved action records the current evidence while editing a due d
   });
   const current = entry('cove', changed);
   const rescheduled = createPlan({ ...coveDraft, followUp: dateOnSample(3) }, current);
+  assert.deepEqual(validatePlan({ ...coveDraft, followUp: dateOnSample(3) }, current, changed), {});
   assert.deepEqual(rescheduled.basis, plan.basis);
   assert.equal(rescheduled.savedAt, plan.savedAt);
   const budgetPlan = createPlan({ ...coveDraft, action: 'budget' }, current);

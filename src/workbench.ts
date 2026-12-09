@@ -106,15 +106,34 @@ export type Assessment = {
   conflict?: string;
 };
 
-export function assess(account: Account, evidence: Evidence): Assessment {
-  const { daysToRenewal } = account;
+const actionHypotheses: Record<Action, string> = {
+  support: 'The unresolved issue could delay renewal. Confirm the blocker, owner and recovery timing with support.',
+  budget: 'The approval timeline could miss renewal. Verify the approver, decision date and next step.',
+  sponsor: 'The team may lack alignment on renewal. Reconnect with the sponsor and ask what is blocking a decision.',
+  adoption: 'The team may be struggling to adopt a core workflow. Confirm the cause before proposing training or process changes.',
+  renewal: 'A routine renewal check can confirm timing and surface concerns that the available evidence misses.',
+  data: 'The latest report may be missing or unreliable. Verify coverage before making an adoption judgment.',
+  sentiment: 'The sponsor’s position is unconfirmed. Ask the account owner for a recent update.',
+  context: 'The account owner can confirm which evidence needs updating before the manager chooses the next step.',
+};
+
+function riskSignals(evidence: Evidence) {
   const { adoption, previousAdoption, support, sponsor, budget } = evidence;
   const declining = adoption !== null && previousAdoption !== null && previousAdoption - adoption >= 25;
-  const lowAdoption = adoption !== null && adoption < 40;
-  const adoptionRisk = declining || lowAdoption;
-  const critical = support === 'critical';
-  const sponsorRisk = sponsor === 'unreachable' || sponsor === 'concerned';
-  const verifiedConcern = critical || sponsorRisk || adoptionRisk || budget === 'pending' || support === 'open';
+  return {
+    declining,
+    adoptionRisk: declining || (adoption !== null && adoption < 40),
+    critical: support === 'critical',
+    sponsorRisk: sponsor === 'unreachable' || sponsor === 'concerned',
+    budgetPending: budget === 'pending',
+  };
+}
+
+export function assess(account: Account, evidence: Evidence): Assessment {
+  const { daysToRenewal } = account;
+  const { adoption, support, sponsor } = evidence;
+  const { declining, adoptionRisk, critical, sponsorRisk, budgetPending } = riskSignals(evidence);
+  const verifiedConcern = critical || sponsorRisk || adoptionRisk || budgetPending || support === 'open';
   let conflict: string | undefined;
   if (critical && adoption !== null && adoption >= 65) {
     conflict = sponsor === 'positive'
@@ -128,31 +147,31 @@ export function assess(account: Account, evidence: Evidence): Assessment {
   if (critical) {
     concern = {
       reason: 'Critical support issue',
-      hypothesis: 'The unresolved issue could delay renewal. Confirm the blocker, owner and recovery timing with support.',
+      hypothesis: actionHypotheses.support,
       action: 'support',
     };
-  } else if (budget === 'pending') {
+  } else if (budgetPending) {
     concern = {
       reason: 'Budget approval pending',
-      hypothesis: 'The approval timeline could miss renewal. Verify the approver, decision date and next step.',
+      hypothesis: actionHypotheses.budget,
       action: 'budget',
     };
   } else if (sponsorRisk) {
     concern = {
       reason: sponsor === 'unreachable' ? 'Sponsor unreachable' : 'Sponsor raised a concern',
-      hypothesis: 'The team may lack alignment on renewal. Reconnect with the sponsor and ask what is blocking a decision.',
+      hypothesis: actionHypotheses.sponsor,
       action: 'sponsor',
     };
   } else if (adoptionRisk) {
     concern = {
       reason: declining ? 'Adoption fell sharply' : 'Low reported adoption',
-      hypothesis: 'The team may be struggling to adopt a core workflow. Confirm the cause before proposing training or process changes.',
+      hypothesis: actionHypotheses.adoption,
       action: 'adoption',
     };
   } else {
     concern = {
       reason: support === 'open' ? 'Open support issue' : 'No urgent concern in the supplied evidence',
-      hypothesis: 'A routine renewal check can confirm timing and surface concerns that the available evidence misses.',
+      hypothesis: actionHypotheses.renewal,
       action: 'renewal',
     };
   }
@@ -163,7 +182,7 @@ export function assess(account: Account, evidence: Evidence): Assessment {
   if (critical && daysToRenewal <= 30) {
     return { ...concern, attention: 'intervene', priority: 1, conflict };
   }
-  if ((sponsorRisk || adoptionRisk || budget === 'pending') && daysToRenewal <= 14) {
+  if ((sponsorRisk || adoptionRisk || budgetPending) && daysToRenewal <= 14) {
     return { ...concern, attention: 'intervene', priority: 2, conflict };
   }
   if (adoption === null || sponsor === 'unknown') {
@@ -174,9 +193,7 @@ export function assess(account: Account, evidence: Evidence): Assessment {
       reason: verifyUsage
         ? (evidence.reporting === 'failed' ? 'Usage reporting failed' : 'Usage is missing')
         : 'Sponsor sentiment is missing',
-      hypothesis: verifyUsage
-        ? 'The latest report may be missing or unreliable. Verify coverage before making an adoption judgment.'
-        : 'The sponsor’s position is unconfirmed. Ask the account owner for a recent update.',
+      hypothesis: verifyUsage ? actionHypotheses.data : actionHypotheses.sentiment,
       action: verifyUsage ? 'data' : 'sentiment',
       conflict,
     };
@@ -244,18 +261,33 @@ export function interventionRecommendations(queue: readonly QueueEntry[], state:
     .slice(0, Math.max(0, INTERVENTION_LIMIT - usedSlots(state)));
 }
 
-export function availableActions(kind: PlanKind, assessment: Assessment): Action[] {
-  if (kind === 'information') return ['data', 'sentiment', 'context'];
-  const general: Action[] = ['renewal', 'support', 'sponsor', 'adoption', 'budget'];
-  return general.includes(assessment.action)
-    ? [assessment.action, ...general.filter((action) => action !== assessment.action)]
-    : general;
+export function availableActions(kind: PlanKind, entry: QueueEntry): Action[] {
+  const { assessment, evidence, plan } = entry;
+  const { adoptionRisk, critical, sponsorRisk, budgetPending } = riskSignals(evidence);
+  const actions: Action[] = [];
+  if (kind === 'information') {
+    if (evidence.adoption === null) actions.push('data');
+    if (evidence.sponsor === 'unknown' || sponsorRisk) actions.push('sentiment');
+    actions.push('context');
+  } else {
+    if (critical) actions.push('support');
+    if (budgetPending) actions.push('budget');
+    if (sponsorRisk) actions.push('sponsor');
+    if (adoptionRisk) actions.push('adoption');
+    actions.push('renewal');
+  }
+  if (plan?.kind === kind && plan.status === 'scheduled' && !actions.includes(plan.action)) {
+    actions.push(plan.action);
+  }
+  return actions.includes(assessment.action)
+    ? [assessment.action, ...actions.filter((action) => action !== assessment.action)]
+    : actions;
 }
 
 export function validatePlan(draft: PlanDraft, entry: QueueEntry, state: Workspace): PlanErrors {
   const errors: PlanErrors = {};
-  if (!draft.action || !availableActions(draft.kind, entry.assessment).includes(draft.action)) {
-    errors.action = 'Choose an action for this type of follow-up.';
+  if (!draft.action || !availableActions(draft.kind, entry).includes(draft.action)) {
+    errors.action = 'Choose an action that fits the available evidence.';
   }
   if (!draft.owner.trim() || draft.owner.trim().length > 80) errors.owner = 'Enter an owner name between 1 and 80 characters.';
   if (!isDate(draft.followUp)) {
@@ -285,7 +317,7 @@ export function createPlan(draft: PlanDraft & { action: Action }, entry: QueueEn
     note: draft.note.trim(),
     status: 'scheduled',
     basis: sameDecision ? prior.basis : evidenceSnapshot(entry.account, entry.evidence),
-    hypothesis: sameDecision ? prior.hypothesis : entry.assessment.hypothesis,
+    hypothesis: sameDecision ? prior.hypothesis : actionHypotheses[draft.action],
     savedAt: sameDecision ? prior.savedAt : new Date().toISOString(),
   };
 }
