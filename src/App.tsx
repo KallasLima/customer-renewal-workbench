@@ -88,7 +88,7 @@ export function App() {
   function saveEvidence(next: Evidence) {
     const updated = updateEvidence(workspace, entry, next);
     if (updated === workspace) {
-      confirmChange('Signals already match the saved evidence.');
+      confirmChange('No signal changes to apply.');
       return;
     }
 
