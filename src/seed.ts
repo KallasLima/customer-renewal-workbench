@@ -34,7 +34,7 @@ export const accounts: readonly Account[] = [
       adoption: 35,
       reporting: 'reported',
       budget: 'pending',
-      note: 'The sponsor reports that budget approval is pending.',
+      note: 'At the start of the sample week, the sponsor said budget approval was pending.',
     },
   },
   {

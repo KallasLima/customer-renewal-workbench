@@ -33,7 +33,7 @@ test('two recommendations reflect urgency and an actionable problem, independent
   assert.deepEqual(queue.map((item) => item.account.id), ['ember', 'cove', 'beacon', 'drift', 'atlas', 'field']);
   assert.deepEqual(interventionRecommendations(queue, {}).map((item) => item.account.id), ['ember', 'cove']);
   assert.equal(account('atlas').annualValue, 100_000);
-  assert.match(account('ember').evidence.note, /sponsor reports that budget approval is pending/i);
+  assert.match(account('ember').evidence.note, /start of the sample week, the sponsor said budget approval was pending/i);
   assert.equal(entry('atlas').assessment.attention, 'monitor');
   assert.deepEqual([entry('ember').assessment.action, entry('cove').assessment.action, entry('beacon').assessment.action], ['budget', 'support', 'sponsor']);
   assert.equal(adoptionText(entry('beacon').evidence), '70% → 20%');
