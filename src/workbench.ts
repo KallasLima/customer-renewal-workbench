@@ -64,16 +64,16 @@ export const attentionLabels = {
 } as const;
 
 export const actionLabels = {
-  budget: 'Confirm the budget approval path',
-  support: 'Escalate the critical support issue',
-  supportFollowUp: 'Follow up on the open support issue',
+  budget: 'Confirm budget approval path',
+  support: 'Escalate critical issue',
+  supportFollowUp: 'Follow up on support issue',
   sponsor: 'Reconnect with the sponsor',
-  adoption: 'Run an adoption recovery session',
+  adoption: 'Run adoption recovery session',
   renewal: 'Schedule a renewal check-in',
-  data: 'Restore and validate usage reporting',
-  collectUsage: 'Obtain the current usage report',
-  sentiment: 'Confirm the sponsor’s position',
-  context: 'Gather missing account context',
+  data: 'Restore usage reporting',
+  collectUsage: 'Obtain current usage report',
+  sentiment: 'Confirm sponsor sentiment',
+  context: 'Gather missing context',
 } as const;
 
 type Attention = keyof typeof attentionLabels;
