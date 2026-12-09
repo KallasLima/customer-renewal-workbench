@@ -1,8 +1,9 @@
-import { ArrowDownRight, ArrowRight, Building2, Search, Target, TriangleAlert } from 'lucide-react';
+import { useRef } from 'react';
+import { ArrowDownRight, ArrowRight, Building2, CircleHelp, Search, Target, TriangleAlert, X } from 'lucide-react';
 import type { QueueEntry } from './workbench';
 import {
   adoptionText, attentionLabels, displayDate, dateOnSample, dollars, INTERVENTION_LIMIT, usedSlots,
-  interventionRecommendations,
+  interventionRecommendations, RENEWAL_POLICY,
 } from './workbench';
 import type { Workspace } from './workbench';
 
@@ -164,4 +165,29 @@ export function AccountQueue({
 
 export function StorageWarning({ message }: { message: string }) {
   return <p className="warning" role="status"><TriangleAlert size={17} aria-hidden="true" />{message}</p>;
+}
+
+export function PriorityGuide() {
+  const dialog = useRef<HTMLDialogElement>(null);
+  return (
+    <>
+      <button className="guide-button" type="button" onClick={() => dialog.current?.showModal()}>
+        <CircleHelp size={16} aria-hidden="true" /> How priorities work
+      </button>
+      <dialog ref={dialog} className="guide-dialog" aria-labelledby="guide-title">
+        <div className="guide-header">
+          <h2 id="guide-title">How priorities work</h2>
+          <form method="dialog"><button type="submit" className="icon-button" aria-label="Close priority guide"><X size={19} aria-hidden="true" /></button></form>
+        </div>
+        <p>The queue recommends up to two accounts for manager-led interventions. Contract value provides commercial context.</p>
+        <ol>
+          <li><strong>Within {RENEWAL_POLICY.urgentRenewalDays} days:</strong> Any recorded concern, such as pending budget, weak adoption, sponsor trouble or an open support issue.</li>
+          <li><strong>Within {RENEWAL_POLICY.criticalSupportDays} days:</strong> A critical unresolved support issue.</li>
+          <li><strong>Within {RENEWAL_POLICY.nearTermRiskDays} days:</strong> Sponsor trouble, pending budget, adoption below {RENEWAL_POLICY.lowAdoptionPercent}% or a drop of at least {RENEWAL_POLICY.adoptionDropPoints} percentage points.</li>
+        </ol>
+        <p>Inside each group, the nearer renewal comes first. Accounts outside those groups get <strong>Verify evidence</strong> when current usage or sponsor sentiment is missing, and <strong>Monitor</strong> otherwise.</p>
+        <p>Information requests are delegated to the account owner and leave manager time available. A completed intervention still uses one of this week’s two slots.</p>
+      </dialog>
+    </>
+  );
 }

@@ -1,6 +1,16 @@
 export const SAMPLE_DAY = '2026-12-08';
 export const INTERVENTION_LIMIT = 2;
 
+export const RENEWAL_POLICY = {
+  urgentRenewalDays: 7,
+  criticalSupportDays: 30,
+  nearTermRiskDays: 14,
+  lowAdoptionPercent: 40,
+  adoptionDropPoints: 25,
+} as const;
+
+const STRONG_ADOPTION_PERCENT = 65;
+
 export const reportingLabels = {
   reported: 'Reported',
   failed: 'Reporting failed',
@@ -119,74 +129,76 @@ const actionHypotheses: Record<Action, string> = {
 
 function riskSignals(evidence: Evidence) {
   const { adoption, previousAdoption, support, sponsor, budget } = evidence;
-  const declining = adoption !== null && previousAdoption !== null && previousAdoption - adoption >= 25;
+  const declining = adoption !== null && previousAdoption !== null &&
+    previousAdoption - adoption >= RENEWAL_POLICY.adoptionDropPoints;
   return {
     declining,
-    adoptionRisk: declining || (adoption !== null && adoption < 40),
+    adoptionRisk: declining || (adoption !== null && adoption < RENEWAL_POLICY.lowAdoptionPercent),
     critical: support === 'critical',
     sponsorRisk: sponsor === 'unreachable' || sponsor === 'concerned',
     budgetPending: budget === 'pending',
   };
 }
 
-export function assess(account: Account, evidence: Evidence): Assessment {
-  const { daysToRenewal } = account;
-  const { adoption, support, sponsor } = evidence;
-  const { declining, adoptionRisk, critical, sponsorRisk, budgetPending } = riskSignals(evidence);
-  const verifiedConcern = critical || sponsorRisk || adoptionRisk || budgetPending || support === 'open';
-  let conflict: string | undefined;
-  if (critical && adoption !== null && adoption >= 65) {
-    conflict = sponsor === 'positive'
-      ? 'Strong adoption and a positive sponsor coexist with a critical support issue.'
-      : 'Strong adoption coexists with a critical support issue.';
-  } else if (sponsor === 'positive' && (critical || adoptionRisk)) {
-    conflict = 'Positive sponsor sentiment coexists with an independent concern.';
-  }
-
-  let concern: Pick<Assessment, 'reason' | 'hypothesis' | 'action'>;
-  if (critical) {
-    concern = {
-      reason: 'Critical support issue',
-      hypothesis: actionHypotheses.support,
-      action: 'support',
-    };
-  } else if (budgetPending) {
-    concern = {
-      reason: 'Budget approval pending',
-      hypothesis: actionHypotheses.budget,
-      action: 'budget',
-    };
-  } else if (sponsorRisk) {
-    concern = {
-      reason: sponsor === 'unreachable' ? 'Sponsor unreachable' : 'Sponsor raised a concern',
-      hypothesis: actionHypotheses.sponsor,
+function primaryConcern(
+  evidence: Evidence,
+  signals: ReturnType<typeof riskSignals>,
+): Pick<Assessment, 'reason' | 'action'> {
+  if (signals.critical) return { reason: 'Critical support issue', action: 'support' };
+  if (signals.budgetPending) return { reason: 'Budget approval pending', action: 'budget' };
+  if (signals.sponsorRisk) {
+    return {
+      reason: evidence.sponsor === 'unreachable' ? 'Sponsor unreachable' : 'Sponsor raised a concern',
       action: 'sponsor',
     };
-  } else if (adoptionRisk) {
-    concern = {
-      reason: declining ? 'Adoption fell sharply' : 'Low reported adoption',
-      hypothesis: actionHypotheses.adoption,
+  }
+  if (signals.adoptionRisk) {
+    return {
+      reason: signals.declining ? 'Adoption fell sharply' : 'Low reported adoption',
       action: 'adoption',
     };
-  } else {
-    concern = {
-      reason: support === 'open' ? 'Open support issue' : 'No urgent concern in the supplied evidence',
-      hypothesis: actionHypotheses.renewal,
-      action: 'renewal',
-    };
   }
+  return {
+    reason: evidence.support === 'open' ? 'Open support issue' : 'No urgent concern in the supplied evidence',
+    action: 'renewal',
+  };
+}
 
-  if (verifiedConcern && daysToRenewal <= 7) {
-    return { ...concern, attention: 'intervene', priority: 0, conflict };
+function conflictingEvidence(evidence: Evidence, signals: ReturnType<typeof riskSignals>) {
+  const { adoption, sponsor } = evidence;
+  const { critical, adoptionRisk } = signals;
+  if (critical && adoption !== null && adoption >= STRONG_ADOPTION_PERCENT) {
+    return sponsor === 'positive'
+      ? 'Strong adoption and a positive sponsor coexist with a critical support issue.'
+      : 'Strong adoption coexists with a critical support issue.';
   }
-  if (critical && daysToRenewal <= 30) {
-    return { ...concern, attention: 'intervene', priority: 1, conflict };
+  if (sponsor === 'positive' && (critical || adoptionRisk)) {
+    return 'Positive sponsor sentiment coexists with an independent concern.';
   }
-  if ((sponsorRisk || adoptionRisk || budgetPending) && daysToRenewal <= 14) {
-    return { ...concern, attention: 'intervene', priority: 2, conflict };
+}
+
+export function assess(account: Account, evidence: Evidence): Assessment {
+  const { daysToRenewal } = account;
+  const signals = riskSignals(evidence);
+  const { adoptionRisk, critical, sponsorRisk, budgetPending } = signals;
+  const hasNearTermRisk = sponsorRisk || adoptionRisk || budgetPending;
+  const hasObservedConcern = critical || hasNearTermRisk || evidence.support === 'open';
+
+  const concern = primaryConcern(evidence, signals);
+  const hypothesis = actionHypotheses[concern.action];
+  const conflict = conflictingEvidence(evidence, signals);
+
+  if (hasObservedConcern && daysToRenewal <= RENEWAL_POLICY.urgentRenewalDays) {
+    return { ...concern, hypothesis, attention: 'intervene', priority: 0, conflict };
   }
-  if (adoption === null || sponsor === 'unknown') {
-    const verifyUsage = adoption === null;
+  if (critical && daysToRenewal <= RENEWAL_POLICY.criticalSupportDays) {
+    return { ...concern, hypothesis, attention: 'intervene', priority: 1, conflict };
+  }
+  if (hasNearTermRisk && daysToRenewal <= RENEWAL_POLICY.nearTermRiskDays) {
+    return { ...concern, hypothesis, attention: 'intervene', priority: 2, conflict };
+  }
+  if (evidence.adoption === null || evidence.sponsor === 'unknown') {
+    const verifyUsage = evidence.adoption === null;
     return {
       attention: 'verify',
       priority: 3,
@@ -198,7 +210,7 @@ export function assess(account: Account, evidence: Evidence): Assessment {
       conflict,
     };
   }
-  return { ...concern, attention: 'monitor', priority: 4, conflict };
+  return { ...concern, hypothesis, attention: 'monitor', priority: 4, conflict };
 }
 
 export const dateOnSample = (days: number) => {
@@ -256,9 +268,13 @@ export function usedSlots(state: Workspace) {
   return Object.values(state).filter((record) => record?.plan?.kind === 'intervention').length;
 }
 
+export function remainingInterventionSlots(state: Workspace) {
+  return Math.max(0, INTERVENTION_LIMIT - usedSlots(state));
+}
+
 export function interventionRecommendations(queue: readonly QueueEntry[], state: Workspace) {
   return queue.filter((entry) => entry.assessment.attention === 'intervene' && entry.plan?.kind !== 'intervention')
-    .slice(0, Math.max(0, INTERVENTION_LIMIT - usedSlots(state)));
+    .slice(0, remainingInterventionSlots(state));
 }
 
 export function availableActions(kind: PlanKind, entry: QueueEntry): Action[] {
@@ -296,7 +312,7 @@ export function validatePlan(draft: PlanDraft, entry: QueueEntry, state: Workspa
     errors.followUp = 'Choose a date from the sample day through the renewal date.';
   }
   if (draft.note.length > 500) errors.note = 'Keep the note within 500 characters.';
-  if (draft.kind === 'intervention' && entry.plan?.kind !== 'intervention' && usedSlots(state) >= INTERVENTION_LIMIT) {
+  if (draft.kind === 'intervention' && entry.plan?.kind !== 'intervention' && remainingInterventionSlots(state) === 0) {
     errors.capacity = 'Both manager intervention slots are allocated. You can still request information.';
   }
   return errors;

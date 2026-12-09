@@ -54,7 +54,16 @@ npm run preview
 
 React and TypeScript power one static page. Vite builds it for GitHub Pages. The domain module contains deterministic rules shared by the queue and editor validation. A versioned browser storage record holds the evidence edits, last 10 evidence changes per account, and the current plan including its decision-time evidence. An action change captures a new evidence snapshot. Editing the follow-up or recording a new signal preserves the existing snapshot. A browser with unavailable storage can explore and edit in memory and sees a persistence warning. Demo access needs no login, environment variables, or paid API.
 
+## Read the source
+
+- [App and save handlers](src/App.tsx) connect the queue and account pane to the rules. Start with `savePlan` or `saveEvidence` to trace a write.
+- [Renewal rules](src/workbench.ts) define priority, remaining capacity, valid actions, and which evidence stays with a plan. The priority guide reads its cutoffs from the same policy.
+- [Account details](src/AccountDetails.tsx) and [editors](src/editors.tsx) show the current evidence, past decisions, and forms. [Inline editor navigation](src/useInlineEditor.ts) manages focus and scroll when the pane changes.
+- [Workspace persistence](src/useWorkspace.ts) reads and writes browser storage with the [versioned codec](src/storage.ts). [The tests](tests/workbench.test.ts) show the policy boundaries and how saved plans survive evidence updates.
+
 ## Verification and limits
+
+The workflow runs tests, type checking, and a production build on pull requests to `main`. Type checking flags unused declarations and parameters. Pushes to `main` and manual runs use the Pages publish path.
 
 - The automated suite covers the six-account ordering, two-slot policy, unknown versus reported zero usage, conflicting evidence, inclusive timing and adoption boundaries, evidence-based action choices, required plan fields, resolution-driven attention changes, and persistence format.
 - The signed-out Chromium check on the public deployment covered the Cove and Drift comparison, the missing-date error, saving and reloading a plan, resolving the critical issue, the simulated owner follow-up, the two-slot limit and clearing an empty search. A local 390px viewport check exercised the narrow layout and keyboard account selection.
