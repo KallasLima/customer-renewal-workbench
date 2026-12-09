@@ -91,7 +91,8 @@ function AccountActions({
   const hasIntervention = plan?.kind === 'intervention';
   const canIntervene = hasIntervention || hasOpenInterventionSlot;
   const canEditIntervention = canIntervene && !(hasIntervention && plan?.status === 'completed');
-  const canRequestInformation = !hasIntervention && plan?.status !== 'completed';
+  const canRequestInformation = !hasIntervention;
+  const isEditingInformationRequest = plan?.kind === 'information' && plan.status === 'scheduled';
   const recommendInformation = canRequestInformation && assessment.attention === 'verify';
 
   const interventionButton = canEditIntervention && (
@@ -116,7 +117,7 @@ function AccountActions({
             data-editor-trigger="information"
             onClick={() => onEditorChange('information')}
           >
-            {plan?.kind === 'information' ? 'Edit request' : 'Request information'}
+            {isEditingInformationRequest ? 'Edit request' : 'Request information'}
           </button>
         )}
         {recommendInformation && interventionButton}

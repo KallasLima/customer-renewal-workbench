@@ -150,9 +150,12 @@ export function EvidenceEditor({
     const prior = String(fields.get('previousAdoption') ?? '');
     const adoption = status === 'reported' ? toPercent(current) : null;
     const previousAdoption = toPercent(prior);
+    // Unfinished number input can serialize as blank even when the user typed a value.
+    const invalidPrior = priorInput.current?.validity.badInput ||
+      (prior !== '' && !validPercent(previousAdoption));
     const nextErrors = {
       current: status === 'reported' && !validPercent(adoption) ? 'Enter a whole percentage from 0 to 100.' : undefined,
-      prior: prior !== '' && !validPercent(previousAdoption) ? 'Enter a whole percentage from 0 to 100 or leave blank.' : undefined,
+      prior: invalidPrior ? 'Enter a whole percentage from 0 to 100 or leave blank.' : undefined,
     };
     setErrors(nextErrors);
     if (nextErrors.current || nextErrors.prior) {
