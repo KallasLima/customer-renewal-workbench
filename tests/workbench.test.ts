@@ -3,7 +3,7 @@ import { test } from 'node:test';
 import { accounts } from '../src/seed';
 import { decodeWorkspace, encodeWorkspace } from '../src/storage';
 import {
-  adoptionText, assess, availableActions, createPlan, dateOnSample, interventionRecommendations,
+  adoptionText, assess, availableActions, createPlan, dateOnSample, evidenceSnapshot, interventionRecommendations,
   queueFor, SAMPLE_DAY, updateEvidence, usedSlots, validatePlan,
 } from '../src/workbench';
 import type { Account, PlanDraft, QueueEntry, Workspace } from '../src/workbench';
@@ -33,10 +33,28 @@ test('two recommendations reflect urgency and an actionable problem, independent
   assert.deepEqual(queue.map((item) => item.account.id), ['ember', 'cove', 'beacon', 'drift', 'atlas', 'field']);
   assert.deepEqual(interventionRecommendations(queue, {}).map((item) => item.account.id), ['ember', 'cove']);
   assert.equal(account('atlas').annualValue, 100_000);
-  assert.match(account('ember').evidence.note, /start of the sample week, the sponsor said budget approval was pending/i);
   assert.equal(entry('atlas').assessment.attention, 'monitor');
   assert.deepEqual([entry('ember').assessment.action, entry('cove').assessment.action, entry('beacon').assessment.action], ['budget', 'support', 'sponsor']);
   assert.equal(adoptionText(entry('beacon').evidence), '70% → 20%');
+});
+
+test('Ember keeps the original sponsor attribution alongside restored and revised evidence', () => {
+  const ember = account('ember');
+  const legacy = { ember: { evidence: { ...ember.evidence, adoption: 36, note: '' } } };
+  const restored = decodeWorkspace(encodeWorkspace(legacy), accounts);
+  const saved = entry('ember', restored);
+  const originalAttribution = 'At the start of the sample week, the sponsor said budget approval was pending.';
+
+  assert.equal(saved.evidence.adoption, 36);
+  assert.equal(saved.account.startingEvidenceNote, originalAttribution);
+  assert.ok(evidenceSnapshot(saved.account, saved.evidence).includes('Starting evidence · ' + originalAttribution));
+
+  const next = { ...saved.evidence, budget: 'approved', note: 'Finance confirmed approval.' } as const;
+  const revised = entry('ember', updateEvidence(restored, saved, next));
+  const snapshot = evidenceSnapshot(revised.account, revised.evidence);
+  assert.ok(snapshot.includes('Budget · Approved'));
+  assert.ok(snapshot.includes('Starting evidence · ' + originalAttribution));
+  assert.ok(snapshot.includes('Evidence note · Finance confirmed approval.'));
 });
 
 test('Cove retains conflicting evidence; Drift keeps missing usage distinct from zero', () => {

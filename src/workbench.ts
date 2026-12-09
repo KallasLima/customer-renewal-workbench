@@ -55,6 +55,7 @@ export type Account = {
   daysToRenewal: number;
   owner: string;
   evidence: Evidence;
+  startingEvidenceNote?: string;
 };
 
 export const attentionLabels = {
@@ -268,7 +269,9 @@ export function evidenceSnapshot(account: Account, evidence: Evidence) {
     'Sponsor · ' + sponsorLabels[evidence.sponsor],
     'Budget · ' + budgetLabels[evidence.budget],
   ];
-  return evidence.note ? [...facts, 'Evidence note · ' + evidence.note] : facts;
+  if (account.startingEvidenceNote) facts.push('Starting evidence · ' + account.startingEvidenceNote);
+  if (evidence.note && evidence.note !== account.startingEvidenceNote) facts.push('Evidence note · ' + evidence.note);
+  return facts;
 }
 
 export function queueFor(accounts: readonly Account[], state: Workspace) {

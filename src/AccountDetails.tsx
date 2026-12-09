@@ -156,7 +156,7 @@ function AccountActions({
 }
 
 function EvidencePanel({ entry }: { entry: QueueEntry }) {
-  const { evidence, assessment } = entry;
+  const { account, evidence, assessment } = entry;
   return (
     <section className="detail-section" aria-labelledby="evidence-title">
       <h3 id="evidence-title">Current evidence</h3>
@@ -183,7 +183,8 @@ function EvidencePanel({ entry }: { entry: QueueEntry }) {
           <dd><strong>{budgetLabels[evidence.budget]}</strong></dd>
         </div>
       </dl>
-      {evidence.note && <p className="evidence-note">{evidence.note}</p>}
+      {account.startingEvidenceNote && <p className="evidence-note">{account.startingEvidenceNote}</p>}
+      {evidence.note && evidence.note !== account.startingEvidenceNote && <p className="evidence-note">{evidence.note}</p>}
       {assessment.conflict && <p className="conflict-note">{assessment.conflict}</p>}
     </section>
   );
