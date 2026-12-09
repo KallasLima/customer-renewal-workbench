@@ -11,7 +11,7 @@ function EditorTitle({ title, onCancel }: { title: string; onCancel: () => void 
   return (
     <>
       <button className="back-button" type="button" onClick={onCancel}><ArrowLeft size={15} aria-hidden="true" /> Account details</button>
-      <h2 className="editor-title" id="editor-title" tabIndex={-1}>{title}</h2>
+      <h3 className="editor-title" id="editor-title" tabIndex={-1}>{title}</h3>
     </>
   );
 }
@@ -56,7 +56,7 @@ export function PlanEditor({
     });
     setErrors(result);
     const firstField = Object.keys(result).find((key) => key !== 'capacity');
-    if (firstField) form.current?.querySelector<HTMLElement>('[name="' + firstField + '"]')?.focus();
+    if (firstField) form.current?.querySelector<HTMLElement>('[name="' + firstField + '"]')?.focus({ preventScroll: true });
   }
 
   return (
@@ -156,7 +156,7 @@ export function EvidenceEditor({
     };
     setErrors(nextErrors);
     if (nextErrors.current || nextErrors.prior) {
-      (nextErrors.current ? currentInput : priorInput).current?.focus();
+      (nextErrors.current ? currentInput : priorInput).current?.focus({ preventScroll: true });
       return;
     }
     onSave({

@@ -15,7 +15,7 @@ Open the deployed app in a fresh browser. The sample day is December 8, 2026. Al
 3. Return to **Cove** and click **Plan intervention**. Try saving with the follow-up date blank. Then keep the suggested support action, add a follow-up such as December 10 and save. The plan, owner and date appear next to the live evidence. The capacity display changes to **1 of 2 allocated**. Reload and expand **Evidence when planned** to see the preserved snapshot.
 4. On Cove, choose **Update signals**, set **Support status** to **Issue resolved**, and save. Attention changes from **Act now** to **Monitor**. The current signal, the change history and the evidence captured with the plan remain available. **Simulate owner follow-up** records completion without outreach. Search for a nonexistent account to see the no-match state.
 
-The editors open in a drawer. **Account details**, **Cancel**, and **Escape** return to the same page position. Interface animations respect the browser’s reduced-motion setting.
+The editors open inside the account pane. **Account details**, **Cancel**, and **Escape** return to the details at the same page position. Interface animations respect the browser’s reduced-motion setting.
 
 ## How the two slots are allocated
 

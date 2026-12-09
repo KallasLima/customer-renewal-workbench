@@ -1,5 +1,4 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
-import type { MouseEvent } from 'react';
 import { ArrowUpRight, CalendarDays, Check, ChevronDown, CircleHelp, ClipboardList, Pencil, TrendingUp, X } from 'lucide-react';
 import { accounts } from './seed';
 import { AccountMark, AccountQueue, AttentionPill, CapacityBand, StorageWarning } from './components';
@@ -139,11 +138,11 @@ export function App() {
   const [selectedId, setSelectedId] = useState(chooseInitialAccount);
   const [filter, setFilter] = useState<QueueFilter>('all');
   const [search, setSearch] = useState('');
-  const [editor, setEditor] = useState<{ mode: EditorMode; revision: number }>();
+  const [editor, setEditor] = useState<EditorMode | null>(null);
   const [notice, setNotice] = useState('');
   const detail = useRef<HTMLElement>(null);
-  const drawer = useRef<HTMLDialogElement>(null);
-  const drawerOpener = useRef<HTMLButtonElement>(null);
+  const scrollReserve = useRef<HTMLDivElement>(null);
+  const editorChange = useRef<{ top: number; mode: EditorMode }>(null);
   const { workspace, warning } = loaded;
   const queue = queueFor(accounts, workspace);
   const entry = queue.find((item) => item.account.id === selectedId)!;
@@ -161,12 +160,40 @@ export function App() {
     return () => window.removeEventListener('storage', sync);
   }, []);
 
+  useEffect(() => {
+    function clearReserveWhenItFits() {
+      const reserve = scrollReserve.current;
+      if (reserve?.style.blockSize && reserve.getBoundingClientRect().top >= window.innerHeight) {
+        reserve.style.blockSize = '';
+      }
+    }
+    window.addEventListener('scroll', clearReserveWhenItFits, { passive: true });
+    window.addEventListener('resize', clearReserveWhenItFits);
+    return () => {
+      window.removeEventListener('scroll', clearReserveWhenItFits);
+      window.removeEventListener('resize', clearReserveWhenItFits);
+    };
+  }, []);
+
   useLayoutEffect(() => {
-    const dialog = drawer.current;
-    if (!editor || !dialog || dialog.open) return;
-    dialog.showModal();
-    dialog.scrollTop = 0;
-    dialog.querySelector<HTMLElement>('#editor-title')?.focus({ preventScroll: true });
+    const change = editorChange.current;
+    if (!change) return;
+    editorChange.current = null;
+
+    const reserve = scrollReserve.current;
+    if (reserve) {
+      // Keep the current offset reachable if the replacement panel is shorter.
+      const naturalBottom = reserve.getBoundingClientRect().top + window.scrollY;
+      const missingSpace = Math.ceil(change.top + window.innerHeight - naturalBottom);
+      reserve.style.blockSize = missingSpace > 0 ? missingSpace + 'px' : '';
+    }
+
+    const selector = editor ? '#editor-title' : '[data-editor-trigger="' + change.mode + '"]';
+    const target = detail.current?.querySelector<HTMLElement>(selector) ?? detail.current;
+    target?.focus({ preventScroll: true });
+    if (Math.abs(window.scrollY - change.top) > 0.5) {
+      window.scrollTo({ top: change.top, behavior: 'instant' });
+    }
   }, [editor]);
 
   function commit(next: Workspace) {
@@ -184,6 +211,7 @@ export function App() {
       url.searchParams.set('account', id);
       window.history.replaceState(null, '', url);
       setSelectedId(id);
+      setEditor(null);
       setNotice('');
     }
     const stacked = window.matchMedia('(max-width: 900px)').matches;
@@ -199,24 +227,17 @@ export function App() {
     }
   }
 
-  function openEditor(mode: EditorMode, event: MouseEvent<HTMLButtonElement>) {
-    drawerOpener.current = event.currentTarget;
-    setNotice('');
-    setEditor((current) => ({ mode, revision: (current?.revision ?? 0) + 1 }));
-  }
-
-  function closeEditor() {
-    drawer.current?.close();
-  }
-
-  function restoreEditorFocus() {
-    const opener = drawerOpener.current;
-    (opener?.isConnected ? opener : detail.current)?.focus({ preventScroll: true });
+  function changeEditor(next: EditorMode | null) {
+    const mode = next ?? editor;
+    if (!mode) return;
+    editorChange.current = { top: window.scrollY, mode };
+    if (next) setNotice('');
+    setEditor(next);
   }
 
   function finish(message: string) {
     setNotice(message);
-    if (drawer.current?.open) closeEditor();
+    if (editor) changeEditor(null);
   }
 
   function savePlan(draft: PlanDraft): PlanErrors {
@@ -255,7 +276,7 @@ export function App() {
 
   const interventionButton = canEditIntervention && (
     <button className={'button ' + (recommendInformation ? 'button--secondary' : 'button--primary')} type="button"
-      aria-haspopup="dialog" onClick={(event) => openEditor('intervention', event)}>
+      data-editor-trigger="intervention" onClick={() => changeEditor('intervention')}>
       {plan?.kind === 'intervention' ? 'Edit intervention' : 'Plan intervention'} <ArrowUpRight size={16} aria-hidden="true" />
     </button>
   );
@@ -295,27 +316,38 @@ export function App() {
                 <div><dt>Annual contract</dt><dd>{dollars.format(account.annualValue)}</dd></div>
                 <div><dt>Renewal date</dt><dd>{displayDate(dateOnSample(account.daysToRenewal))} <span>· {account.daysToRenewal} days</span></dd></div>
               </dl>
-              <EvidencePanel entry={entry} />
-              <section className="hypothesis" aria-labelledby="hypothesis-title">
-                <h3 id="hypothesis-title">Working hypothesis</h3>
-                <p>{assessment.hypothesis}</p>
-              </section>
-              {plan && <SavedPlan plan={plan} onComplete={completeFollowUp} />}
-              <div className="detail-actions">
-                {!recommendInformation && interventionButton}
-                {canRequestInformation && (
-                  <button className={'button ' + (recommendInformation ? 'button--primary' : 'button--secondary')} type="button"
-                    aria-haspopup="dialog" onClick={(event) => openEditor('information', event)}>
-                    {plan?.kind === 'information' ? 'Edit request' : 'Request information'}
-                  </button>
-                )}
-                {recommendInformation && interventionButton}
-                <button className="button button--quiet" type="button" aria-haspopup="dialog" onClick={(event) => openEditor('evidence', event)}>
-                  <Pencil size={14} aria-hidden="true" /> Update signals
-                </button>
-              </div>
-              {!canIntervene && <p className="capacity-note">Both manager intervention slots are allocated.</p>}
-              <EvidenceHistory entry={entry} />
+              {editor ? (
+                <section className="inline-editor" aria-labelledby="editor-title" key={editor}
+                  onKeyDown={(event) => { if (event.key === 'Escape' && !event.defaultPrevented) changeEditor(null); }}>
+                  {editor === 'evidence'
+                    ? <EvidenceEditor evidence={evidence} onSave={saveEvidence} onCancel={() => changeEditor(null)} />
+                    : <PlanEditor entry={entry} kind={editor} onSave={savePlan} onCancel={() => changeEditor(null)} />}
+                </section>
+              ) : (
+                <div className="account-view">
+                  <EvidencePanel entry={entry} />
+                  <section className="hypothesis" aria-labelledby="hypothesis-title">
+                    <h3 id="hypothesis-title">Working hypothesis</h3>
+                    <p>{assessment.hypothesis}</p>
+                  </section>
+                  {plan && <SavedPlan plan={plan} onComplete={completeFollowUp} />}
+                  <div className="detail-actions">
+                    {!recommendInformation && interventionButton}
+                    {canRequestInformation && (
+                      <button className={'button ' + (recommendInformation ? 'button--primary' : 'button--secondary')} type="button"
+                        data-editor-trigger="information" onClick={() => changeEditor('information')}>
+                        {plan?.kind === 'information' ? 'Edit request' : 'Request information'}
+                      </button>
+                    )}
+                    {recommendInformation && interventionButton}
+                    <button className="button button--quiet" type="button" data-editor-trigger="evidence" onClick={() => changeEditor('evidence')}>
+                      <Pencil size={14} aria-hidden="true" /> Update signals
+                    </button>
+                  </div>
+                  {!canIntervene && <p className="capacity-note">Both manager intervention slots are allocated.</p>}
+                  <EvidenceHistory entry={entry} />
+                </div>
+              )}
             </div>
           </aside>
         </div>
@@ -323,17 +355,8 @@ export function App() {
           <span>Fictional accounts. Plans and signal updates stay in this browser.</span>
           <span>Built by <strong>Kallas Lima</strong></span>
         </footer>
+        <div className="editor-scroll-reserve" ref={scrollReserve} aria-hidden="true" />
       </main>
-      <dialog className="editor-drawer" ref={drawer} aria-labelledby="editor-title" onClose={restoreEditorFocus}>
-        {editor && (
-          <div className="editor-drawer-content" key={editor.revision}>
-            <div className="editor-account"><AccountMark /><strong>{account.name}</strong><AttentionPill attention={assessment.attention} /></div>
-            {editor.mode === 'evidence'
-              ? <EvidenceEditor evidence={evidence} onSave={saveEvidence} onCancel={closeEditor} />
-              : <PlanEditor entry={entry} kind={editor.mode} onSave={savePlan} onCancel={closeEditor} />}
-          </div>
-        )}
-      </dialog>
       <div className="notice-area" role="status">
         {notice && (
           <div className="notice" key={notice}>
