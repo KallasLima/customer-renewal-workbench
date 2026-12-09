@@ -208,6 +208,18 @@ test('decoding preserves valid stored plans and rejects invalid dates and mismat
   }
 });
 
+test('stored information requests leave room within the two saved intervention slots', () => {
+  const cove = createPlan(coveDraft, entry('cove'));
+  const ember = createPlan({ ...coveDraft, action: 'budget' }, entry('ember'));
+  const beacon = createPlan({ ...coveDraft, action: 'sponsor' }, entry('beacon'));
+  const drift = createPlan({ ...coveDraft, kind: 'information', action: 'data' }, entry('drift'));
+  const workspace = { cove: { plan: cove }, ember: { plan: ember }, drift: { plan: drift } };
+
+  assert.deepEqual(decodeWorkspace(encodeWorkspace(workspace), accounts), workspace);
+  const overCapacity = encodeWorkspace({ ...workspace, beacon: { plan: beacon } });
+  assert.throws(() => decodeWorkspace(overCapacity, accounts), /Saved interventions exceed weekly capacity/);
+});
+
 test('changing a saved action records the current evidence while editing a due date preserves the original decision', () => {
   const cove = entry('cove');
   const plan = createPlan(coveDraft, cove);

@@ -1,6 +1,6 @@
 import {
-  attentionLabels, budgetLabels, isCalendarDate, isPlanAction, isPlanOwner, isWithinRenewalWindow,
-  PLAN_NOTE_LIMIT, reportingLabels, sponsorLabels, supportLabels,
+  attentionLabels, budgetLabels, INTERVENTION_LIMIT, isCalendarDate, isPlanAction, isPlanOwner,
+  isWithinRenewalWindow, PLAN_NOTE_LIMIT, reportingLabels, sponsorLabels, supportLabels, usedSlots,
 } from './workbench';
 import type { Account, AccountWorkspace, Evidence, Plan, Workspace } from './workbench';
 
@@ -62,6 +62,9 @@ export function decodeWorkspace(raw: string | null, accounts: readonly Account[]
       if (!isRecord(record, account)) throw new Error('Invalid saved account data');
       workspace[account.id] = record;
     }
+  }
+  if (usedSlots(workspace) > INTERVENTION_LIMIT) {
+    throw new Error('Saved interventions exceed weekly capacity');
   }
   return workspace;
 }

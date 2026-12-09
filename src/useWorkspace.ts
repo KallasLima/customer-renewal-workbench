@@ -40,8 +40,8 @@ export function useWorkspace() {
   }, []);
 
   function saveWorkspace(workspace: Workspace) {
-    // Preserve unreadable data, including a record that changed since this tab loaded.
-    const storageStatus = saved.storageStatus === 'unreadable' ? 'unreadable' : readWorkspace().storageStatus;
+    // A fallback workspace may be missing saved records. Keep it in memory.
+    const storageStatus = saved.storageStatus === 'available' ? readWorkspace().storageStatus : saved.storageStatus;
     if (storageStatus !== 'available') {
       setSaved({ workspace, storageStatus });
       return false;
