@@ -68,7 +68,7 @@ export const actionLabels = {
   support: 'Escalate critical issue',
   supportFollowUp: 'Follow up on support issue',
   sponsor: 'Reconnect with the sponsor',
-  adoption: 'Run adoption recovery session',
+  adoption: 'Run a recovery session',
   renewal: 'Schedule a renewal check-in',
   data: 'Restore usage reporting',
   collectUsage: 'Obtain current usage report',

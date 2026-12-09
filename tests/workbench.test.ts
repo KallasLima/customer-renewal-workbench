@@ -192,7 +192,7 @@ test('unsupported or malformed saved data is reported without breaking the seed 
   assert.throws(() => decodeWorkspace('{"version":1,"accounts":{"drift":{"evidence":{"adoption":0}}}}', accounts));
 });
 
-test('decoding preserves valid stored plans and rejects invalid dates and mismatched action kinds', () => {
+test('decoding preserves valid stored plans and rejects broken dates, actions or decision evidence', () => {
   const plan = createPlan(coveDraft, entry('cove'));
   const valid = { cove: { plan } };
   assert.deepEqual(decodeWorkspace(encodeWorkspace(valid), accounts), valid);
@@ -202,8 +202,11 @@ test('decoding preserves valid stored plans and rejects invalid dates and mismat
     { followUp: '2026-12-30' },
     { action: 'data' },
     { owner: ' ' },
-  ] as const) {
-    const damaged = encodeWorkspace({ cove: { plan: { ...plan, ...overrides } } });
+    { hypothesis: '' },
+    { basis: [] },
+    { basis: [' '] },
+  ]) {
+    const damaged = JSON.stringify({ version: 1, accounts: { cove: { plan: { ...plan, ...overrides } } } });
     assert.throws(() => decodeWorkspace(damaged, accounts), /Invalid saved account data/);
   }
 });

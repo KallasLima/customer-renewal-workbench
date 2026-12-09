@@ -26,15 +26,19 @@ function isEvidence(value: unknown): value is Evidence {
     hasKey(budgetLabels, value.budget) && typeof value.note === 'string' && value.note.length <= 500;
 }
 
+function isNonBlankText(value: unknown): value is string {
+  return typeof value === 'string' && value.trim().length > 0;
+}
+
 function isPlan(value: unknown, account: Account): value is Plan {
   if (!isObject(value)) return false;
   return (value.kind === 'intervention' || value.kind === 'information') && isPlanAction(value.kind, value.action) &&
     isPlanOwner(value.owner) && typeof value.followUp === 'string' && isCalendarDate(value.followUp) &&
     isWithinRenewalWindow(value.followUp, account.daysToRenewal) &&
     typeof value.note === 'string' && value.note.length <= PLAN_NOTE_LIMIT &&
-    typeof value.hypothesis === 'string' && typeof value.savedAt === 'string' &&
+    isNonBlankText(value.hypothesis) && typeof value.savedAt === 'string' &&
     (value.status === 'scheduled' || value.status === 'completed') &&
-    Array.isArray(value.basis) && value.basis.every((fact: unknown) => typeof fact === 'string');
+    Array.isArray(value.basis) && value.basis.length > 0 && value.basis.every(isNonBlankText);
 }
 
 function isRecord(value: unknown, account: Account): value is AccountWorkspace {
