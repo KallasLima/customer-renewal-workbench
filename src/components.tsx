@@ -185,6 +185,7 @@ export function PriorityGuide() {
           <form method="dialog"><button type="submit" className="icon-button" aria-label="Close priority guide"><X size={19} aria-hidden="true" /></button></form>
         </div>
         <p>The queue recommends up to two accounts for manager-led interventions. Contract value provides commercial context.</p>
+        <p>Weekly adoption is the share of licensed users active that week.</p>
         <ol>
           <li><strong>Within {RENEWAL_POLICY.urgentRenewalDays} days:</strong> Any recorded concern, such as pending budget, weak adoption, sponsor trouble or an open support issue.</li>
           <li><strong>Within {RENEWAL_POLICY.criticalSupportDays} days:</strong> A critical unresolved support issue.</li>

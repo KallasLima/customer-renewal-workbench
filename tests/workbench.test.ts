@@ -33,6 +33,7 @@ test('two recommendations reflect urgency and an actionable problem, independent
   assert.deepEqual(queue.map((item) => item.account.id), ['ember', 'cove', 'beacon', 'drift', 'atlas', 'field']);
   assert.deepEqual(interventionRecommendations(queue, {}).map((item) => item.account.id), ['ember', 'cove']);
   assert.equal(account('atlas').annualValue, 100_000);
+  assert.match(account('ember').evidence.note, /sponsor reports that budget approval is pending/i);
   assert.equal(entry('atlas').assessment.attention, 'monitor');
   assert.deepEqual([entry('ember').assessment.action, entry('cove').assessment.action, entry('beacon').assessment.action], ['budget', 'support', 'sponsor']);
   assert.equal(adoptionText(entry('beacon').evidence), '70% → 20%');
@@ -52,6 +53,20 @@ test('Cove retains conflicting evidence; Drift keeps missing usage distinct from
   const reportedZero = { ...drift.evidence, reporting: 'reported', adoption: 0 } as const;
   assert.equal(adoptionText(reportedZero), '0%');
   assert.equal(assess({ ...drift.account, daysToRenewal: 14 }, reportedZero).attention, 'intervene');
+});
+
+test('awaiting usage data asks for the report, and a failed report asks for restoration', () => {
+  const atlas = entry('atlas');
+  const waiting = { ...atlas.evidence, adoption: null, reporting: 'not-recorded' } as const;
+  const failed = { ...waiting, reporting: 'failed' } as const;
+
+  const waitingEntry = entry('atlas', { atlas: { evidence: waiting } });
+  const failedEntry = entry('atlas', { atlas: { evidence: failed } });
+
+  assert.equal(waitingEntry.assessment.action, 'collectUsage');
+  assert.equal(failedEntry.assessment.action, 'data');
+  assert.deepEqual(availableActions('information', waitingEntry), ['collectUsage', 'context']);
+  assert.deepEqual(availableActions('information', failedEntry), ['data', 'context']);
 });
 
 test('known previous adoption stays visible in the history and plan when the current report failed', () => {
@@ -175,6 +190,22 @@ test('unsupported or malformed saved data is reported without breaking the seed 
   assert.throws(() => decodeWorkspace('{', accounts));
   assert.throws(() => decodeWorkspace('{"version":2,"accounts":{}}', accounts));
   assert.throws(() => decodeWorkspace('{"version":1,"accounts":{"drift":{"evidence":{"adoption":0}}}}', accounts));
+});
+
+test('decoding preserves valid stored plans and rejects invalid dates and mismatched action kinds', () => {
+  const plan = createPlan(coveDraft, entry('cove'));
+  const valid = { cove: { plan } };
+  assert.deepEqual(decodeWorkspace(encodeWorkspace(valid), accounts), valid);
+
+  for (const overrides of [
+    { followUp: '2027-02-31' },
+    { followUp: '2026-12-30' },
+    { action: 'data' },
+    { owner: ' ' },
+  ] as const) {
+    const damaged = encodeWorkspace({ cove: { plan: { ...plan, ...overrides } } });
+    assert.throws(() => decodeWorkspace(damaged, accounts), /Invalid saved account data/);
+  }
 });
 
 test('changing a saved action records the current evidence while editing a due date preserves the original decision', () => {

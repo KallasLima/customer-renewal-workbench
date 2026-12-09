@@ -1,8 +1,8 @@
-import { useRef, useState } from 'react';
+import { useLayoutEffect, useRef, useState } from 'react';
 import type { FormEvent } from 'react';
 import { ArrowLeft, CalendarDays, Save } from 'lucide-react';
 import {
-  actionLabels, availableActions, budgetLabels, dateOnSample, displayDate,
+  actionLabels, availableActions, budgetLabels, dateOnSample, displayDate, PLAN_NOTE_LIMIT, PLAN_OWNER_LIMIT,
   reportingLabels, SAMPLE_DAY, sponsorLabels, supportLabels,
 } from './workbench';
 import type { Action, Evidence, PlanDraft, PlanErrors, PlanKind, QueueEntry } from './workbench';
@@ -18,6 +18,17 @@ function EditorTitle({ title, onCancel }: { title: string; onCancel: () => void 
 
 function FieldError({ id, error }: { id: string; error?: string }) {
   return error ? <span id={id} className="field-error" role="alert">{error}</span> : null;
+}
+
+function focusValidationError(target: HTMLElement | null | undefined) {
+  if (!target) return;
+  target.focus({ preventScroll: true });
+
+  const field = target.closest('.form-field') ?? target;
+  const bounds = field.getBoundingClientRect();
+  if (bounds.top < 0 || bounds.bottom > window.innerHeight) {
+    field.scrollIntoView({ block: 'nearest', behavior: 'instant' });
+  }
 }
 
 export function PlanEditor({
@@ -40,13 +51,21 @@ export function PlanEditor({
   };
   const [errors, setErrors] = useState<PlanErrors>({});
   const form = useRef<HTMLFormElement>(null);
+  const capacityError = useRef<HTMLParagraphElement>(null);
   const isInformation = kind === 'information';
   const due = dateOnSample(account.daysToRenewal);
 
-  function submit(event: FormEvent) {
+  useLayoutEffect(() => {
+    const firstField = Object.keys(errors).find((key) => key !== 'capacity');
+    const target = firstField
+      ? form.current?.querySelector<HTMLElement>('[name="' + firstField + '"]')
+      : capacityError.current;
+    focusValidationError(target);
+  }, [errors]);
+
+  function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    if (!form.current) return;
-    const fields = new FormData(form.current);
+    const fields = new FormData(event.currentTarget);
     const result = onSave({
       kind,
       action: String(fields.get('action') ?? '') as Action | '',
@@ -55,8 +74,6 @@ export function PlanEditor({
       note: String(fields.get('note') ?? ''),
     });
     setErrors(result);
-    const firstField = Object.keys(result).find((key) => key !== 'capacity');
-    if (firstField) form.current?.querySelector<HTMLElement>('[name="' + firstField + '"]')?.focus({ preventScroll: true });
   }
 
   return (
@@ -66,7 +83,9 @@ export function PlanEditor({
         ? 'Assign a check to the account owner. This uses no manager intervention slot.'
         : 'Record what the account owner will do and when you’ll follow up.'}</p>
       <form ref={form} className="editor-form" noValidate onSubmit={submit}>
-        {errors.capacity && <p role="alert" className="form-error">{errors.capacity}</p>}
+        {errors.capacity && (
+          <p ref={capacityError} role="alert" className="form-error" tabIndex={-1}>{errors.capacity}</p>
+        )}
         <div className="form-field">
           <label htmlFor="plan-action">Action</label>
           <select id="plan-action" name="action" required defaultValue={draft.action}
@@ -78,7 +97,7 @@ export function PlanEditor({
         </div>
         <div className="form-field">
           <label htmlFor="plan-owner">Account owner</label>
-          <input id="plan-owner" name="owner" defaultValue={draft.owner} maxLength={80} required
+          <input id="plan-owner" name="owner" defaultValue={draft.owner} maxLength={PLAN_OWNER_LIMIT} required
             aria-invalid={!!errors.owner} aria-describedby={errors.owner ? 'plan-owner-error' : undefined} />
           <FieldError id="plan-owner-error" error={errors.owner} />
         </div>
@@ -91,7 +110,7 @@ export function PlanEditor({
         </div>
         <div className="form-field">
           <label htmlFor="plan-note">Notes <span>optional</span></label>
-          <textarea id="plan-note" name="note" rows={3} defaultValue={draft.note} maxLength={500}
+          <textarea id="plan-note" name="note" rows={3} defaultValue={draft.note} maxLength={PLAN_NOTE_LIMIT}
             aria-invalid={!!errors.note} aria-describedby={errors.note ? 'plan-note-error' : undefined}
             placeholder={isInformation ? 'What should the owner confirm?' : 'What should the owner prepare or verify?'} />
           <FieldError id="plan-note-error" error={errors.note} />
@@ -137,10 +156,16 @@ export function EvidenceEditor({
   evidence, onSave, onCancel,
 }: { evidence: Evidence; onSave: (next: Evidence) => void; onCancel: () => void }) {
   const [reporting, setReporting] = useState(evidence.reporting);
+  const [currentAdoptionDraft, setCurrentAdoptionDraft] = useState(evidence.adoption?.toString() ?? '');
   const [errors, setErrors] = useState<{ current?: string; prior?: string }>({});
   const currentInput = useRef<HTMLInputElement>(null);
   const priorInput = useRef<HTMLInputElement>(null);
   const reported = reporting === 'reported';
+
+  useLayoutEffect(() => {
+    if (errors.current) focusValidationError(currentInput.current);
+    else if (errors.prior) focusValidationError(priorInput.current);
+  }, [errors]);
 
   function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -158,10 +183,7 @@ export function EvidenceEditor({
       prior: invalidPrior ? 'Enter a whole percentage from 0 to 100 or leave blank.' : undefined,
     };
     setErrors(nextErrors);
-    if (nextErrors.current || nextErrors.prior) {
-      (nextErrors.current ? currentInput : priorInput).current?.focus({ preventScroll: true });
-      return;
-    }
+    if (nextErrors.current || nextErrors.prior) return;
     onSave({
       adoption,
       previousAdoption,
@@ -182,11 +204,24 @@ export function EvidenceEditor({
         <div className="form-grid">
           <div className="form-field">
             <label htmlFor="evidence-adoption">Current adoption (%)</label>
-            <input ref={currentInput} key={String(reported)} id="evidence-adoption" name="adoption" type="number" min={0} max={100} step={1} inputMode="numeric"
-              disabled={!reported} required={reported} defaultValue={reported ? evidence.adoption ?? '' : ''}
+            <input
+              ref={currentInput}
+              id="evidence-adoption"
+              name="adoption"
+              type="number"
+              min={0}
+              max={100}
+              step={1}
+              inputMode="numeric"
+              disabled={!reported}
+              required={reported}
+              value={reported ? currentAdoptionDraft : ''}
+              onChange={(event) => setCurrentAdoptionDraft(event.currentTarget.value)}
               placeholder={reported ? undefined : 'Unknown'}
-              aria-invalid={!!errors.current} aria-describedby={errors.current ? 'current-adoption-error' : undefined} />
-            <FieldError id="current-adoption-error" error={errors.current} />
+              aria-invalid={reported && !!errors.current}
+              aria-describedby={reported && errors.current ? 'current-adoption-error' : undefined}
+            />
+            <FieldError id="current-adoption-error" error={reported ? errors.current : undefined} />
           </div>
           <div className="form-field">
             <label htmlFor="evidence-prior">Previous adoption (%)</label>

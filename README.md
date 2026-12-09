@@ -8,7 +8,7 @@ The buyer is the Head of Customer Success at a fictional B2B subscription busine
 
 ## Try the reviewer path
 
-Open the deployed app in a fresh browser. The sample day is December 8, 2026. All dates are relative to that sample, including on a later visit.
+Open the deployed app in a fresh browser. The sample day is December 8, 2026. All dates are relative to that sample, including on a later visit. Weekly adoption is the share of licensed users active that week.
 
 1. Start with **Cove**. It has 80% adoption and a positive sponsor alongside one critical open support issue. With 21 days to renewal, the queue recommends escalating that issue. The working hypothesis is that it could delay renewal.
 2. Open **Drift**. Its usage reporting failed and sponsor sentiment is unknown. Both gaps remain visible. Use **Request information** to assign a reporting check to the owner without taking a manager slot.

@@ -29,7 +29,13 @@ export const accounts: readonly Account[] = [
   },
   {
     id: 'ember', name: 'Ember', annualValue: 55_000, daysToRenewal: 7, owner: 'Jordan Lee',
-    evidence: { ...unknown, adoption: 35, reporting: 'reported', budget: 'pending' },
+    evidence: {
+      ...unknown,
+      adoption: 35,
+      reporting: 'reported',
+      budget: 'pending',
+      note: 'The sponsor reports that budget approval is pending.',
+    },
   },
   {
     id: 'field', name: 'Field', annualValue: 25_000, daysToRenewal: 60, owner: 'Sam Rivera',

@@ -1,5 +1,6 @@
 import {
-  actionLabels, attentionLabels, budgetLabels, reportingLabels, sponsorLabels, supportLabels,
+  attentionLabels, budgetLabels, isCalendarDate, isPlanAction, isPlanOwner, isWithinRenewalWindow,
+  PLAN_NOTE_LIMIT, reportingLabels, sponsorLabels, supportLabels,
 } from './workbench';
 import type { Account, AccountWorkspace, Evidence, Plan, Workspace } from './workbench';
 
@@ -25,20 +26,21 @@ function isEvidence(value: unknown): value is Evidence {
     hasKey(budgetLabels, value.budget) && typeof value.note === 'string' && value.note.length <= 500;
 }
 
-function isPlan(value: unknown): value is Plan {
+function isPlan(value: unknown, account: Account): value is Plan {
   if (!isObject(value)) return false;
-  return (value.kind === 'intervention' || value.kind === 'information') && hasKey(actionLabels, value.action) &&
-    typeof value.owner === 'string' && typeof value.followUp === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(value.followUp) &&
-    Number.isFinite(Date.parse(value.followUp)) && typeof value.note === 'string' &&
+  return (value.kind === 'intervention' || value.kind === 'information') && isPlanAction(value.kind, value.action) &&
+    isPlanOwner(value.owner) && typeof value.followUp === 'string' && isCalendarDate(value.followUp) &&
+    isWithinRenewalWindow(value.followUp, account.daysToRenewal) &&
+    typeof value.note === 'string' && value.note.length <= PLAN_NOTE_LIMIT &&
     typeof value.hypothesis === 'string' && typeof value.savedAt === 'string' &&
     (value.status === 'scheduled' || value.status === 'completed') &&
     Array.isArray(value.basis) && value.basis.every((fact: unknown) => typeof fact === 'string');
 }
 
-function isRecord(value: unknown): value is AccountWorkspace {
+function isRecord(value: unknown, account: Account): value is AccountWorkspace {
   if (!isObject(value)) return false;
   const { evidence, plan, updates } = value;
-  return (evidence === undefined || isEvidence(evidence)) && (plan === undefined || isPlan(plan)) &&
+  return (evidence === undefined || isEvidence(evidence)) && (plan === undefined || isPlan(plan, account)) &&
     (updates === undefined || (Array.isArray(updates) && updates.every((update: unknown) =>
       isObject(update) && typeof update.at === 'string' && hasKey(attentionLabels, update.from) &&
       hasKey(attentionLabels, update.to) && Array.isArray(update.changes) &&
@@ -57,7 +59,7 @@ export function decodeWorkspace(raw: string | null, accounts: readonly Account[]
   for (const account of accounts) {
     const record = stored[account.id];
     if (record !== undefined) {
-      if (!isRecord(record)) throw new Error('Invalid saved account data');
+      if (!isRecord(record, account)) throw new Error('Invalid saved account data');
       workspace[account.id] = record;
     }
   }

@@ -162,7 +162,7 @@ button.capacity-slot:focus-visible { outline-color: #d9efb5; }
 .cell-primary { white-space: nowrap; font-size: 13px; font-weight: 660; }
 .cell-secondary { margin-top: 2px; display: block; }
 .numeric { text-align: right; white-space: nowrap; font-variant-numeric: tabular-nums; }
-.adoption-cell { display: inline-flex; justify-content: flex-end; align-items: center; gap: 3px; }
+.adoption-cell { display: inline-flex; justify-content: flex-end; align-items: center; gap: 3px; white-space: normal; }
 .adoption-cell svg { color: #923e26; }
 .attention-cell { min-width: 102px; }
 .attention { display: inline-flex; align-items: center; white-space: nowrap; border-radius: 6px; padding: 4px 7px; font-size: 11px; line-height: 1; font-weight: 720; transition: background-color var(--motion-fast), color var(--motion-fast); }
@@ -392,7 +392,7 @@ button.capacity-slot:focus-visible { outline-color: #d9efb5; }
   .accounts-table td:nth-child(4) { grid-area: adoption; }
   .accounts-table td:nth-child(5) { grid-area: status; align-self: center; justify-self: end; }
   .accounts-table td[data-mobile-label]::before { content: attr(data-mobile-label); display: block; font-size: 9px; color: var(--muted); margin-bottom: 2px; font-weight: 600; }
-  .accounts-table .adoption-cell { justify-content: flex-start; white-space: normal; }
+  .accounts-table .adoption-cell { justify-content: flex-start; }
   .account-select { padding: 5px 0 7px; }
   .account-mark { width: 22px; height: 23px; }
   .account-mark svg { width: 16px; }

@@ -71,6 +71,7 @@ export const actionLabels = {
   adoption: 'Run an adoption recovery session',
   renewal: 'Schedule a renewal check-in',
   data: 'Restore and validate usage reporting',
+  collectUsage: 'Obtain the current usage report',
   sentiment: 'Confirm the sponsor’s position',
   context: 'Gather missing account context',
 } as const;
@@ -78,6 +79,14 @@ export const actionLabels = {
 type Attention = keyof typeof attentionLabels;
 export type Action = keyof typeof actionLabels;
 export type PlanKind = 'intervention' | 'information';
+
+const informationActions = new Set(['data', 'collectUsage', 'sentiment', 'context']);
+
+export function isPlanAction(kind: PlanKind, action: unknown): action is Action {
+  return typeof action === 'string' && Object.hasOwn(actionLabels, action) &&
+    informationActions.has(action) === (kind === 'information');
+}
+
 export type Plan = {
   kind: PlanKind;
   action: Action;
@@ -125,6 +134,7 @@ const actionHypotheses: Record<Action, string> = {
   adoption: 'The team may be struggling to adopt a core workflow. Confirm the cause before proposing training or process changes.',
   renewal: 'A routine renewal check can confirm timing and surface concerns that the available evidence misses.',
   data: 'The latest report may be missing or unreliable. Verify coverage before making an adoption judgment.',
+  collectUsage: 'A current usage report is needed to assess adoption. Ask the account owner to supply it.',
   sentiment: 'The sponsor’s position is unconfirmed. Ask the account owner for a recent update.',
   context: 'The account owner can confirm which evidence needs updating before the manager chooses the next step.',
 };
@@ -178,6 +188,10 @@ function conflictingEvidence(evidence: Evidence, signals: ReturnType<typeof risk
   }
 }
 
+function usageRequestAction(reporting: Evidence['reporting']) {
+  return reporting === 'failed' ? 'data' : 'collectUsage';
+}
+
 export function assess(account: Account, evidence: Evidence): Assessment {
   const { daysToRenewal } = account;
   const signals = riskSignals(evidence);
@@ -200,14 +214,15 @@ export function assess(account: Account, evidence: Evidence): Assessment {
   }
   if (evidence.adoption === null || evidence.sponsor === 'unknown') {
     const verifyUsage = evidence.adoption === null;
+    const action = verifyUsage ? usageRequestAction(evidence.reporting) : 'sentiment';
     return {
       attention: 'verify',
       priority: 3,
       reason: verifyUsage
         ? (evidence.reporting === 'failed' ? 'Usage reporting failed' : 'Usage is missing')
         : 'Sponsor sentiment is missing',
-      hypothesis: verifyUsage ? actionHypotheses.data : actionHypotheses.sentiment,
-      action: verifyUsage ? 'data' : 'sentiment',
+      hypothesis: actionHypotheses[action],
+      action,
       conflict,
     };
   }
@@ -288,7 +303,7 @@ export function availableActions(kind: PlanKind, entry: QueueEntry): Action[] {
   const { adoptionRisk, critical, openSupport, sponsorRisk, budgetPending } = riskSignals(evidence);
   const actions: Action[] = [];
   if (kind === 'information') {
-    if (evidence.adoption === null) actions.push('data');
+    if (evidence.adoption === null) actions.push(usageRequestAction(evidence.reporting));
     if (evidence.sponsor === 'unknown' || sponsorRisk) actions.push('sentiment');
     actions.push('context');
   } else {
@@ -299,7 +314,7 @@ export function availableActions(kind: PlanKind, entry: QueueEntry): Action[] {
     if (adoptionRisk) actions.push('adoption');
     actions.push('renewal');
   }
-  if (plan?.kind === kind && plan.status === 'scheduled' && !actions.includes(plan.action)) {
+  if (plan?.kind === kind && plan.status === 'scheduled' && isPlanAction(kind, plan.action) && !actions.includes(plan.action)) {
     actions.push(plan.action);
   }
   return actions.includes(assessment.action)
@@ -312,20 +327,33 @@ export function validatePlan(draft: PlanDraft, entry: QueueEntry, state: Workspa
   if (!draft.action || !availableActions(draft.kind, entry).includes(draft.action)) {
     errors.action = 'Choose an action that fits the available evidence.';
   }
-  if (!draft.owner.trim() || draft.owner.trim().length > 80) errors.owner = 'Enter an owner name between 1 and 80 characters.';
-  if (!isDate(draft.followUp)) {
+  if (!isPlanOwner(draft.owner)) errors.owner = 'Enter an owner name between 1 and 80 characters.';
+  if (!isCalendarDate(draft.followUp)) {
     errors.followUp = 'Choose a follow-up date.';
-  } else if (draft.followUp < SAMPLE_DAY || draft.followUp > dateOnSample(entry.account.daysToRenewal)) {
+  } else if (!isWithinRenewalWindow(draft.followUp, entry.account.daysToRenewal)) {
     errors.followUp = 'Choose a date from the sample day through the renewal date.';
   }
-  if (draft.note.length > 500) errors.note = 'Keep the note within 500 characters.';
+  if (draft.note.length > PLAN_NOTE_LIMIT) errors.note = 'Keep the note within 500 characters.';
   if (draft.kind === 'intervention' && entry.plan?.kind !== 'intervention' && remainingInterventionSlots(state) === 0) {
     errors.capacity = 'Both manager intervention slots are allocated. You can still request information.';
   }
   return errors;
 }
 
-function isDate(text: string) {
+export const PLAN_OWNER_LIMIT = 80;
+export const PLAN_NOTE_LIMIT = 500;
+
+export function isPlanOwner(owner: unknown): owner is string {
+  if (typeof owner !== 'string') return false;
+  const length = owner.trim().length;
+  return length > 0 && length <= PLAN_OWNER_LIMIT;
+}
+
+export function isWithinRenewalWindow(followUp: string, daysToRenewal: number) {
+  return followUp >= SAMPLE_DAY && followUp <= dateOnSample(daysToRenewal);
+}
+
+export function isCalendarDate(text: string) {
   if (!/^\d{4}-\d{2}-\d{2}$/.test(text)) return false;
   const date = new Date(text + 'T00:00:00Z');
   return Number.isFinite(date.valueOf()) && date.toISOString().startsWith(text);
