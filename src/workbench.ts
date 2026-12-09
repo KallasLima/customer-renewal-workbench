@@ -64,15 +64,15 @@ export const attentionLabels = {
 } as const;
 
 export const actionLabels = {
-  budget: 'Confirm budget approval path',
+  budget: 'Confirm budget approval',
   support: 'Escalate critical issue',
-  supportFollowUp: 'Follow up on support issue',
-  sponsor: 'Reconnect with the sponsor',
+  supportFollowUp: 'Follow up with support',
+  sponsor: 'Reconnect with sponsor',
   adoption: 'Run a recovery session',
-  renewal: 'Schedule a renewal check-in',
+  renewal: 'Plan a renewal check-in',
   data: 'Restore usage reporting',
-  collectUsage: 'Obtain current usage report',
-  sentiment: 'Confirm sponsor sentiment',
+  collectUsage: 'Get current usage report',
+  sentiment: 'Check sponsor sentiment',
   context: 'Gather missing context',
 } as const;
 
