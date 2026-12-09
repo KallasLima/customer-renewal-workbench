@@ -1,5 +1,5 @@
 import { useRef, useState } from 'react';
-import { CalendarDays, Check, TrendingUp, X } from 'lucide-react';
+import { CalendarDays, TrendingUp } from 'lucide-react';
 import { AccountDetails } from './AccountDetails';
 import { AccountQueue, CapacityBand, PriorityGuide, StorageWarning } from './components';
 import type { QueueFilter } from './components';
@@ -55,7 +55,7 @@ export function App() {
         target.focus({ preventScroll: true });
         if (stacked && target.getBoundingClientRect().top >= window.innerHeight) {
           target.scrollIntoView({ block: 'start' });
-        } else if (viaKeyboard) {
+        } else {
           revealInViewport(target.querySelector('#detail-title'));
         }
       });
@@ -155,6 +155,8 @@ export function App() {
             editor={editor}
             detailRef={detailRef}
             hasOpenInterventionSlot={hasOpenInterventionSlot}
+            notice={notice}
+            onDismissNotice={() => setNotice('')}
             onEditorChange={changeEditor}
             onSavePlan={savePlan}
             onSaveEvidence={saveEvidence}
@@ -167,14 +169,6 @@ export function App() {
         </footer>
         <div className="editor-scroll-reserve" ref={scrollReserveRef} aria-hidden="true" />
       </main>
-      <div className="notice-area" role="status">
-        {notice && (
-          <div className="notice" key={notice}>
-            <Check size={17} aria-hidden="true" /><span>{notice}</span>
-            <button className="icon-button" type="button" aria-label="Dismiss notification" onClick={() => setNotice('')}><X size={15} aria-hidden="true" /></button>
-          </div>
-        )}
-      </div>
     </>
   );
 }

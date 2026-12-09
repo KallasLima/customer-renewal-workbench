@@ -1,5 +1,5 @@
 import type { Ref } from 'react';
-import { ArrowUpRight, Check, ChevronDown, ClipboardList, Pencil } from 'lucide-react';
+import { ArrowUpRight, Check, ChevronDown, ClipboardList, Pencil, X } from 'lucide-react';
 import { AccountMark, AttentionPill } from './components';
 import { EvidenceEditor, PlanEditor } from './editors';
 import type { EditorMode } from './useInlineEditor';
@@ -14,6 +14,8 @@ type AccountDetailsProps = {
   editor: EditorMode | null;
   detailRef: Ref<HTMLElement>;
   hasOpenInterventionSlot: boolean;
+  notice: string;
+  onDismissNotice: () => void;
   onEditorChange: (editor: EditorMode | null) => void;
   onSavePlan: (draft: PlanDraft) => PlanErrors;
   onSaveEvidence: (evidence: Evidence) => void;
@@ -22,7 +24,7 @@ type AccountDetailsProps = {
 
 export function AccountDetails({
   entry, editor, detailRef, hasOpenInterventionSlot, onEditorChange,
-  onSavePlan, onSaveEvidence, onCompleteFollowUp,
+  notice, onDismissNotice, onSavePlan, onSaveEvidence, onCompleteFollowUp,
 }: AccountDetailsProps) {
   const { account, assessment, evidence, plan } = entry;
 
@@ -50,37 +52,60 @@ export function AccountDetails({
             <dd>{displayDate(dateOnSample(account.daysToRenewal))} <span>· {account.daysToRenewal} days</span></dd>
           </div>
         </dl>
-        {editor ? (
-          <section
-            className="inline-editor"
-            aria-labelledby="editor-title"
-            key={editor}
-            onKeyDown={(event) => {
-              if (event.key === 'Escape' && !event.defaultPrevented) closeEditor();
-            }}
-          >
-            {editor === 'evidence'
-              ? <EvidenceEditor evidence={evidence} onSave={onSaveEvidence} onCancel={closeEditor} />
-              : <PlanEditor entry={entry} kind={editor} onSave={onSavePlan} onCancel={closeEditor} />}
-          </section>
-        ) : (
-          <div className="account-view">
-            <EvidencePanel entry={entry} />
-            <section className="hypothesis" aria-labelledby="hypothesis-title">
-              <h3 id="hypothesis-title">Working hypothesis</h3>
-              <p>{assessment.hypothesis}</p>
+        <div className={editor ? undefined : 'account-view'}>
+          {!editor && (
+            <>
+              <EvidencePanel entry={entry} />
+              <section className="hypothesis" aria-labelledby="hypothesis-title">
+                <h3 id="hypothesis-title">Working hypothesis</h3>
+                <p>{assessment.hypothesis}</p>
+              </section>
+              {plan && <SavedPlan plan={plan} onComplete={onCompleteFollowUp} />}
+            </>
+          )}
+          <AccountNotice notice={notice} onDismiss={onDismissNotice} />
+          {editor ? (
+            <section
+              className="inline-editor"
+              aria-labelledby="editor-title"
+              key={editor}
+              onKeyDown={(event) => {
+                if (event.key === 'Escape' && !event.defaultPrevented) closeEditor();
+              }}
+            >
+              {editor === 'evidence'
+                ? <EvidenceEditor evidence={evidence} onSave={onSaveEvidence} onCancel={closeEditor} />
+                : <PlanEditor entry={entry} kind={editor} onSave={onSavePlan} onCancel={closeEditor} />}
             </section>
-            {plan && <SavedPlan plan={plan} onComplete={onCompleteFollowUp} />}
-            <AccountActions
-              entry={entry}
-              hasOpenInterventionSlot={hasOpenInterventionSlot}
-              onEditorChange={onEditorChange}
-            />
-            <EvidenceHistory entry={entry} />
-          </div>
-        )}
+          ) : (
+            <>
+              <AccountActions
+                entry={entry}
+                hasOpenInterventionSlot={hasOpenInterventionSlot}
+                onEditorChange={onEditorChange}
+              />
+              <EvidenceHistory entry={entry} />
+            </>
+          )}
+        </div>
       </div>
     </aside>
+  );
+}
+
+function AccountNotice({ notice, onDismiss }: { notice: string; onDismiss: () => void }) {
+  return (
+    <div role="status">
+      {notice && (
+        <div className="notice" key={notice}>
+          <Check size={17} aria-hidden="true" />
+          <span>{notice}</span>
+          <button className="icon-button" type="button" aria-label="Dismiss notification" onClick={onDismiss}>
+            <X size={15} aria-hidden="true" />
+          </button>
+        </div>
+      )}
+    </div>
   );
 }
 

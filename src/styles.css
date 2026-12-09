@@ -34,6 +34,10 @@ p, h1, h2, h3, dl, dd { margin: 0; }
   from { opacity: .35; transform: translateY(6px); }
   to { opacity: 1; transform: translateY(0); }
 }
+@keyframes fade-in {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
 @keyframes filter-indicator {
   from { opacity: .4; transform: scaleX(.35); }
   to { opacity: 1; transform: scaleX(1); }
@@ -176,7 +180,7 @@ button.capacity-slot:focus-visible { outline-color: #d9efb5; }
 
 .detail { padding: 19px 19px 16px; scroll-margin-top: 12px; }
 .detail:focus { outline: 2px solid #53846b; outline-offset: 3px; }
-.detail-heading, .account-summary, .account-view, .inline-editor { animation: reveal var(--motion-enter) var(--motion-ease) both; }
+.detail-heading, .account-summary, .account-view, .inline-editor { animation: fade-in var(--motion-enter) var(--motion-ease) both; }
 .detail-heading { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
 .detail-identity { display: flex; align-items: center; gap: 8px; min-width: 0; }
 .detail-identity .account-mark { width: 30px; height: 34px; }
@@ -248,18 +252,16 @@ button.capacity-slot:focus-visible { outline-color: #d9efb5; }
 
 .notice, .warning, .completed { display: flex; gap: 7px; align-items: flex-start; }
 .notice, .warning { padding: 8px 9px; border-radius: 6px; font-size: 12px; font-weight: 610; line-height: 1.35; }
-.notice-area { position: fixed; right: 18px; bottom: 18px; z-index: 1; width: min(390px, calc(100% - 36px)); pointer-events: none; }
 .notice {
   align-items: center;
   color: #295a42;
   background: #f4faf3;
   border: 1px solid #b4cbb9;
-  box-shadow: 0 6px 24px #13281e26;
+  margin-top: 10px;
   padding: 9px 10px;
-  animation: reveal var(--motion-enter) var(--motion-ease) both;
+  animation: fade-in var(--motion-enter) var(--motion-ease) both;
 }
 .notice > span { flex: 1; }
-.notice .icon-button { pointer-events: auto; }
 .warning { color: #674e12; background: #faefd3; margin-bottom: 13px; }
 .notice svg, .warning svg, .completed svg { flex-shrink: 0; }
 .saved-plan { padding: 10px 11px; border: 1px solid #ccdbd0; border-radius: 8px; background: #f4f8f1; animation: reveal var(--motion-enter) var(--motion-ease) both; }
