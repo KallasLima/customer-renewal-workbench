@@ -1,5 +1,6 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import type { RefObject } from 'react';
+import { revealInViewport } from './revealInViewport';
 import type { PlanKind } from './workbench';
 
 export type EditorMode = PlanKind | 'evidence';
@@ -38,17 +39,14 @@ export function useInlineEditor(detailRef: RefObject<HTMLElement | null>) {
     }
 
     const selector = editor ? '#editor-title' : '[data-editor-trigger="' + change.mode + '"]';
-    const target = detailRef.current?.querySelector<HTMLElement>(selector) ?? detailRef.current;
-    target?.focus({ preventScroll: true });
+    const target = detailRef.current?.querySelector<HTMLElement>(selector);
+    (target ?? detailRef.current)?.focus({ preventScroll: true });
     if (Math.abs(window.scrollY - change.top) > 0.5) {
       window.scrollTo({ top: change.top, behavior: 'instant' });
     }
 
-    // A shorter panel can put the new focus entirely above the preserved viewport.
-    const bounds = target?.getBoundingClientRect();
-    if (bounds && (bounds.bottom <= 0 || bounds.top >= window.innerHeight)) {
-      target?.scrollIntoView({ block: 'nearest', behavior: 'instant' });
-    }
+    // Keep the prior offset when focus is visible. Otherwise reveal its nearest edge.
+    revealInViewport(target ?? detailRef.current?.querySelector('#detail-title'));
   }, [editor, detailRef]);
 
   function transitionEditor(next: EditorMode | null) {

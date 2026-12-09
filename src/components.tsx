@@ -23,12 +23,14 @@ export function CapacityBand({
   select: (id: string, viaKeyboard?: boolean) => void;
 }) {
   const reserved = usedSlots(workspace);
-  const allocated = queue.filter((item) => item.plan?.kind === 'intervention');
-  const recommended = interventionRecommendations(queue, workspace);
-  const slots = Array.from({ length: INTERVENTION_LIMIT }, (_, index) => ({
-    allocated: index < reserved,
-    entry: allocated[index] ?? recommended[index - reserved],
-  }));
+  const allocatedEntries = queue.filter((item) => item.plan?.kind === 'intervention');
+  const recommendedEntries = interventionRecommendations(queue, workspace);
+  const orderedEntries = [...allocatedEntries, ...recommendedEntries];
+  const slots = Array.from({ length: INTERVENTION_LIMIT }, (_, index) => {
+    const entry = orderedEntries[index];
+    const intervention = entry?.plan?.kind === 'intervention' ? entry.plan : undefined;
+    return { entry, intervention };
+  });
 
   return (
     <section className="capacity-band" aria-label="Weekly intervention capacity">
@@ -38,14 +40,14 @@ export function CapacityBand({
           <h2>This week’s interventions</h2>
           <div className="capacity-meter">
             <span className="meter-segments" aria-hidden="true">
-              {slots.map((slot, index) => <i key={index} data-filled={slot.allocated} />)}
+              {slots.map((slot, index) => <i key={index} data-filled={Boolean(slot.intervention)} />)}
             </span>
             <span><strong>{reserved} of {INTERVENTION_LIMIT}</strong> allocated</span>
           </div>
         </div>
       </div>
       <div className="capacity-slots">
-        {slots.map(({ entry, allocated: taken }, index) => entry ? (
+        {slots.map(({ entry, intervention }, index) => entry ? (
           <button
             key={index}
             type="button"
@@ -53,9 +55,9 @@ export function CapacityBand({
             onClick={(event) => select(entry.account.id, event.detail === 0)}
           >
             <span className="slot-copy" key={entry.account.id}>
-              <small>{taken ? (entry.plan?.status === 'completed' ? 'Follow-up completed' : 'Allocated') : 'Recommended'}</small>
+              <small>{intervention ? (intervention.status === 'completed' ? 'Follow-up completed' : 'Allocated') : 'Recommended'}</small>
               <strong>{entry.account.name}</strong>
-              <span>{taken && entry.plan ? entry.plan.owner + ' · ' + displayDate(entry.plan.followUp) : entry.assessment.reason}</span>
+              <span>{intervention ? intervention.owner + ' · ' + displayDate(intervention.followUp) : entry.assessment.reason}</span>
             </span>
             <ArrowRight aria-hidden="true" size={17} />
           </button>

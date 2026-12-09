@@ -3,6 +3,7 @@ import { CalendarDays, Check, TrendingUp, X } from 'lucide-react';
 import { AccountDetails } from './AccountDetails';
 import { AccountQueue, CapacityBand, PriorityGuide, StorageWarning } from './components';
 import type { QueueFilter } from './components';
+import { revealInViewport } from './revealInViewport';
 import { accounts } from './seed';
 import { useInlineEditor } from './useInlineEditor';
 import type { EditorMode } from './useInlineEditor';
@@ -54,6 +55,8 @@ export function App() {
         target.focus({ preventScroll: true });
         if (stacked && target.getBoundingClientRect().top >= window.innerHeight) {
           target.scrollIntoView({ block: 'start' });
+        } else if (viaKeyboard) {
+          revealInViewport(target.querySelector('#detail-title'));
         }
       });
     }

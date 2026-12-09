@@ -1,6 +1,7 @@
 import { useLayoutEffect, useRef, useState } from 'react';
 import type { FormEvent } from 'react';
 import { ArrowLeft, CalendarDays, Save } from 'lucide-react';
+import { revealInViewport } from './revealInViewport';
 import {
   actionLabels, availableActions, budgetLabels, dateOnSample, displayDate, PLAN_NOTE_LIMIT, PLAN_OWNER_LIMIT,
   reportingLabels, SAMPLE_DAY, sponsorLabels, supportLabels,
@@ -24,11 +25,7 @@ function focusValidationError(target: HTMLElement | null | undefined) {
   if (!target) return;
   target.focus({ preventScroll: true });
 
-  const field = target.closest('.form-field') ?? target;
-  const bounds = field.getBoundingClientRect();
-  if (bounds.top < 0 || bounds.bottom > window.innerHeight) {
-    field.scrollIntoView({ block: 'nearest', behavior: 'instant' });
-  }
+  revealInViewport(target.closest('.form-field') ?? target);
 }
 
 export function PlanEditor({
