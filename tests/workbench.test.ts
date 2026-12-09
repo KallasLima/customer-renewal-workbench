@@ -54,6 +54,24 @@ test('Cove retains conflicting evidence; Drift keeps missing usage distinct from
   assert.equal(assess({ ...drift.account, daysToRenewal: 14 }, reportedZero).attention, 'intervene');
 });
 
+test('known previous adoption stays visible in the history and plan when the current report failed', () => {
+  const drift = entry('drift');
+  const evidence = { ...drift.evidence, previousAdoption: 70 };
+  const workspace = updateEvidence({}, drift, evidence);
+  const updatedDrift = entry('drift', workspace);
+  const plan = createPlan({
+    kind: 'information',
+    action: 'data',
+    owner: drift.account.owner,
+    followUp: dateOnSample(2),
+    note: '',
+  }, updatedDrift);
+
+  assert.equal(adoptionText(evidence), 'Unknown (previous 70%)');
+  assert.match(updatedDrift.updates[0].changes[0], /Unknown · Reporting failed → Unknown \(previous 70%\)/);
+  assert.ok(plan.basis.includes('Weekly adoption · Unknown (previous 70%) · Reporting failed'));
+});
+
 test('inclusive urgency and evidence thresholds are explicit', () => {
   const cove = account('cove');
   assert.equal(assess({ ...cove, daysToRenewal: 30 }, cove.evidence).attention, 'intervene');
@@ -69,6 +87,28 @@ test('inclusive urgency and evidence thresholds are explicit', () => {
   const open = { ...atlas.evidence, support: 'open' } as const;
   assert.equal(assess({ ...atlas, daysToRenewal: 7 }, open).attention, 'intervene');
   assert.equal(assess({ ...atlas, daysToRenewal: 8 }, open).attention, 'monitor');
+});
+
+test('an urgent open support issue offers follow-up without a critical escalation', () => {
+  const ember = entry('ember');
+  const evidence = {
+    ...ember.evidence, adoption: 80, support: 'open', sponsor: 'positive', budget: 'approved',
+  } as const;
+  const workspace = updateEvidence({}, ember, evidence);
+  const updatedEmber = entry('ember', workspace);
+  const draft = {
+    kind: 'intervention',
+    action: 'supportFollowUp',
+    owner: ember.account.owner,
+    followUp: dateOnSample(2),
+    note: '',
+  } as const;
+
+  assert.equal(updatedEmber.assessment.attention, 'intervene');
+  assert.equal(updatedEmber.assessment.action, 'supportFollowUp');
+  assert.deepEqual(availableActions('intervention', updatedEmber), ['supportFollowUp', 'renewal']);
+  assert.deepEqual(validatePlan(draft, updatedEmber, workspace), {});
+  assert.match(createPlan(draft, updatedEmber).hypothesis, /open issue may affect renewal/);
 });
 
 test('validation requires a fitting action, owner and real follow-up within the renewal window', () => {

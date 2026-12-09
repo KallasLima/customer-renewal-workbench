@@ -16,7 +16,7 @@ Open the deployed app in a fresh browser. The sample day is December 8, 2026. Al
 4. On Cove, choose **Update signals**, set **Support status** to **Issue resolved**, and save. Attention changes from **Act now** to **Monitor**. Reload again and confirm the current signal, the change history and the evidence captured with the plan are still available. **Simulate owner follow-up** records completion without outreach.
 5. Record Ember’s budget follow-up to fill the second slot. Open Beacon to see the capacity message. Search for a nonexistent account to see the no-match state, then use **Clear filters** to recover.
 
-The editors open inside the account pane. **Account details**, **Cancel**, and **Escape** return to the details at the same page position. Interface animations respect the browser’s reduced-motion setting.
+The editors open inside the account pane. **Account details**, **Cancel**, and **Escape** return to the details and restore focus. The page keeps its scroll position when the focus target is visible. An offscreen target is brought just into view. Interface animations respect the browser’s reduced-motion setting.
 
 ## How the two slots are allocated
 
@@ -34,7 +34,7 @@ Within a priority group, nearer renewal comes first, then account name for a sta
 
 Recommendations leave the choice with the manager. The editor offers actions supported by the current evidence and a general renewal check-in. A saved action remains available when editing its schedule or owner. A recorded intervention uses one of this week’s two slots, including after simulated completion. An information request is delegated to the account owner and uses no slot. There is one current plan per account. If information is still missing after owner follow-up, the manager can record a fresh request. A scheduled information request can be promoted to an intervention when an appropriate action is identified. A completed intervention remains in the sample week.
 
-A signal is an observed fact, the hypothesis is an explanation to verify, and a plan is the action, owner and due date the manager selects. Unknown usage remains distinct from reported 0%. High adoption or positive feedback cannot cancel a critical support signal.
+A signal is an observed fact, the hypothesis is an explanation to verify, and a plan is the action, owner and due date the manager selects. Unknown usage remains distinct from reported 0%. A known previous adoption percentage stays visible when the current report is missing. High adoption or positive feedback cannot cancel a critical support signal.
 
 ## Success to measure
 
@@ -52,7 +52,7 @@ npm run build
 npm run preview
 ```
 
-React and TypeScript power one static page. Vite builds it for GitHub Pages. The domain module contains deterministic rules shared by the queue and editor validation. A versioned browser storage record holds the evidence edits, last 10 evidence changes per account, and the current plan including its decision-time evidence. An action change captures a new evidence snapshot. Editing the follow-up or recording a new signal preserves the existing snapshot. A browser with unavailable storage can explore and edit in memory and sees a persistence warning. Demo access needs no login, environment variables, or paid API.
+React and TypeScript power one static page. Vite builds it for GitHub Pages. The domain module contains deterministic rules shared by the queue and editor validation. A versioned browser storage record holds the evidence edits, last 10 evidence changes per account, and the current plan including its decision-time evidence. An action change captures a new evidence snapshot. Editing the follow-up or recording a new signal preserves the existing snapshot. A browser with unavailable or unreadable storage can explore and edit in memory and sees a persistence warning. Unreadable saved data is preserved. Demo access needs no login, environment variables, or paid API.
 
 ## Read the source
 

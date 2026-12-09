@@ -43,6 +43,12 @@ export function useInlineEditor(detailRef: RefObject<HTMLElement | null>) {
     if (Math.abs(window.scrollY - change.top) > 0.5) {
       window.scrollTo({ top: change.top, behavior: 'instant' });
     }
+
+    // A shorter panel can put the new focus entirely above the preserved viewport.
+    const bounds = target?.getBoundingClientRect();
+    if (bounds && (bounds.bottom <= 0 || bounds.top >= window.innerHeight)) {
+      target?.scrollIntoView({ block: 'nearest', behavior: 'instant' });
+    }
   }, [editor, detailRef]);
 
   function transitionEditor(next: EditorMode | null) {

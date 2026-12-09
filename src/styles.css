@@ -109,10 +109,13 @@ button.capacity-slot:hover { background-color: #2d5b4b; border-color: #a4bcad; t
 button.capacity-slot:active { transform: translateY(1px); }
 button.capacity-slot:focus-visible { outline-color: #d9efb5; }
 .capacity-slot > svg { flex-shrink: 0; }
-.slot-copy { display: flex; flex-wrap: wrap; align-items: baseline; column-gap: 8px; row-gap: 2px; animation: reveal var(--motion-enter) var(--motion-ease) both; }
+.slot-copy {
+  min-width: 0; display: flex; flex-wrap: wrap; align-items: baseline; column-gap: 8px; row-gap: 2px;
+  animation: reveal var(--motion-enter) var(--motion-ease) both;
+}
 .slot-copy small { flex-basis: 100%; color: #c0d8ca; font-size: 10px; font-weight: 620; }
 .slot-copy strong { font-size: 16px; letter-spacing: -.025em; }
-.slot-copy > span { color: #e0e9e2; font-size: 12px; line-height: 1.35; }
+.slot-copy > span { color: #e0e9e2; font-size: 12px; line-height: 1.35; overflow-wrap: anywhere; }
 .capacity-slot--empty { border-style: dashed; }
 
 .workbench-grid { display: grid; grid-template-columns: minmax(0, 1.65fr) minmax(335px, 1fr); gap: 21px; align-items: start; }
@@ -389,7 +392,7 @@ button.capacity-slot:focus-visible { outline-color: #d9efb5; }
   .accounts-table td:nth-child(4) { grid-area: adoption; }
   .accounts-table td:nth-child(5) { grid-area: status; align-self: center; justify-self: end; }
   .accounts-table td[data-mobile-label]::before { content: attr(data-mobile-label); display: block; font-size: 9px; color: var(--muted); margin-bottom: 2px; font-weight: 600; }
-  .accounts-table .adoption-cell { justify-content: flex-start; }
+  .accounts-table .adoption-cell { justify-content: flex-start; white-space: normal; }
   .account-select { padding: 5px 0 7px; }
   .account-mark { width: 22px; height: 23px; }
   .account-mark svg { width: 16px; }

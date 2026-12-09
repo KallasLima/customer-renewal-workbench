@@ -20,7 +20,7 @@ export function CapacityBand({
 }: {
   queue: QueueEntry[];
   workspace: Workspace;
-  select: (id: string) => void;
+  select: (id: string, viaKeyboard?: boolean) => void;
 }) {
   const reserved = usedSlots(workspace);
   const allocated = queue.filter((item) => item.plan?.kind === 'intervention');
@@ -46,7 +46,12 @@ export function CapacityBand({
       </div>
       <div className="capacity-slots">
         {slots.map(({ entry, allocated: taken }, index) => entry ? (
-          <button key={index} type="button" className="capacity-slot" onClick={() => select(entry.account.id)}>
+          <button
+            key={index}
+            type="button"
+            className="capacity-slot"
+            onClick={(event) => select(entry.account.id, event.detail === 0)}
+          >
             <span className="slot-copy" key={entry.account.id}>
               <small>{taken ? (entry.plan?.status === 'completed' ? 'Follow-up completed' : 'Allocated') : 'Recommended'}</small>
               <strong>{entry.account.name}</strong>

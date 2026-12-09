@@ -66,6 +66,7 @@ export const attentionLabels = {
 export const actionLabels = {
   budget: 'Confirm the budget approval path',
   support: 'Escalate the critical support issue',
+  supportFollowUp: 'Follow up on the open support issue',
   sponsor: 'Reconnect with the sponsor',
   adoption: 'Run an adoption recovery session',
   renewal: 'Schedule a renewal check-in',
@@ -118,6 +119,7 @@ export type Assessment = {
 
 const actionHypotheses: Record<Action, string> = {
   support: 'The unresolved issue could delay renewal. Confirm the blocker, owner and recovery timing with support.',
+  supportFollowUp: 'The open issue may affect renewal. Confirm its impact, owner and next step with support.',
   budget: 'The approval timeline could miss renewal. Verify the approver, decision date and next step.',
   sponsor: 'The team may lack alignment on renewal. Reconnect with the sponsor and ask what is blocking a decision.',
   adoption: 'The team may be struggling to adopt a core workflow. Confirm the cause before proposing training or process changes.',
@@ -135,6 +137,7 @@ function riskSignals(evidence: Evidence) {
     declining,
     adoptionRisk: declining || (adoption !== null && adoption < RENEWAL_POLICY.lowAdoptionPercent),
     critical: support === 'critical',
+    openSupport: support === 'open',
     sponsorRisk: sponsor === 'unreachable' || sponsor === 'concerned',
     budgetPending: budget === 'pending',
   };
@@ -158,10 +161,8 @@ function primaryConcern(
       action: 'adoption',
     };
   }
-  return {
-    reason: evidence.support === 'open' ? 'Open support issue' : 'No urgent concern in the supplied evidence',
-    action: 'renewal',
-  };
+  if (signals.openSupport) return { reason: 'Open support issue', action: 'supportFollowUp' };
+  return { reason: 'No urgent concern in the supplied evidence', action: 'renewal' };
 }
 
 function conflictingEvidence(evidence: Evidence, signals: ReturnType<typeof riskSignals>) {
@@ -180,9 +181,9 @@ function conflictingEvidence(evidence: Evidence, signals: ReturnType<typeof risk
 export function assess(account: Account, evidence: Evidence): Assessment {
   const { daysToRenewal } = account;
   const signals = riskSignals(evidence);
-  const { adoptionRisk, critical, sponsorRisk, budgetPending } = signals;
+  const { adoptionRisk, critical, openSupport, sponsorRisk, budgetPending } = signals;
   const hasNearTermRisk = sponsorRisk || adoptionRisk || budgetPending;
-  const hasObservedConcern = critical || hasNearTermRisk || evidence.support === 'open';
+  const hasObservedConcern = critical || hasNearTermRisk || openSupport;
 
   const concern = primaryConcern(evidence, signals);
   const hypothesis = actionHypotheses[concern.action];
@@ -230,16 +231,21 @@ export const dollars = new Intl.NumberFormat('en-US', {
 });
 
 export function adoptionText(evidence: Evidence) {
-  if (evidence.adoption === null) return 'Unknown';
+  if (evidence.adoption === null) {
+    return evidence.previousAdoption === null ? 'Unknown' : `Unknown (previous ${evidence.previousAdoption}%)`;
+  }
   return evidence.previousAdoption === null
     ? evidence.adoption + '%'
     : evidence.previousAdoption + '% → ' + evidence.adoption + '%';
 }
 
+function usageEvidenceText(evidence: Evidence) {
+  const adoption = adoptionText(evidence);
+  return evidence.adoption === null ? adoption + ' · ' + reportingLabels[evidence.reporting] : adoption;
+}
+
 export function evidenceSnapshot(account: Account, evidence: Evidence) {
-  const usage = evidence.adoption === null
-    ? 'Adoption unknown · ' + reportingLabels[evidence.reporting]
-    : 'Weekly adoption · ' + adoptionText(evidence);
+  const usage = 'Weekly adoption · ' + usageEvidenceText(evidence);
   const facts = [
     'Renews ' + displayDate(dateOnSample(account.daysToRenewal)) + ' · ' + account.daysToRenewal + ' days from sample day',
     usage,
@@ -279,7 +285,7 @@ export function interventionRecommendations(queue: readonly QueueEntry[], state:
 
 export function availableActions(kind: PlanKind, entry: QueueEntry): Action[] {
   const { assessment, evidence, plan } = entry;
-  const { adoptionRisk, critical, sponsorRisk, budgetPending } = riskSignals(evidence);
+  const { adoptionRisk, critical, openSupport, sponsorRisk, budgetPending } = riskSignals(evidence);
   const actions: Action[] = [];
   if (kind === 'information') {
     if (evidence.adoption === null) actions.push('data');
@@ -287,6 +293,7 @@ export function availableActions(kind: PlanKind, entry: QueueEntry): Action[] {
     actions.push('context');
   } else {
     if (critical) actions.push('support');
+    if (openSupport) actions.push('supportFollowUp');
     if (budgetPending) actions.push('budget');
     if (sponsorRisk) actions.push('sponsor');
     if (adoptionRisk) actions.push('adoption');
@@ -342,8 +349,7 @@ export function changesFrom(previous: Evidence, next: Evidence) {
   const changes: string[] = [];
   if (previous.adoption !== next.adoption || previous.previousAdoption !== next.previousAdoption ||
       previous.reporting !== next.reporting) {
-    changes.push('Adoption: ' + adoptionText(previous) + ' → ' + adoptionText(next) +
-      (next.adoption === null ? ' (' + reportingLabels[next.reporting] + ')' : ''));
+    changes.push('Adoption: ' + usageEvidenceText(previous) + ' → ' + usageEvidenceText(next));
   }
   if (previous.support !== next.support) changes.push('Support: ' + supportLabels[previous.support] + ' → ' + supportLabels[next.support]);
   if (previous.sponsor !== next.sponsor) changes.push('Sponsor: ' + sponsorLabels[previous.sponsor] + ' → ' + sponsorLabels[next.sponsor]);

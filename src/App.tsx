@@ -64,8 +64,8 @@ export function App() {
     transitionEditor(next);
   }
 
-  function confirmChange(message: string) {
-    setNotice(message);
+  function confirmChange(message: string, persisted = true) {
+    setNotice(persisted ? message : message + ' Changes apply in this tab only.');
     if (editor) changeEditor(null);
   }
 
@@ -74,11 +74,11 @@ export function App() {
     if (Object.keys(errors).length > 0 || !draft.action) return errors;
 
     const nextPlan = createPlan({ ...draft, action: draft.action }, entry);
-    saveWorkspace({
+    const persisted = saveWorkspace({
       ...workspace,
       [account.id]: { ...workspace[account.id], plan: nextPlan },
     });
-    confirmChange(draft.kind === 'information' ? 'Information request saved.' : 'Intervention saved.');
+    confirmChange(draft.kind === 'information' ? 'Information request saved.' : 'Intervention saved.', persisted);
     return {};
   }
 
@@ -89,23 +89,23 @@ export function App() {
       return;
     }
 
-    saveWorkspace(updated);
+    const persisted = saveWorkspace(updated);
 
     const transition = updated[account.id]!.updates![0];
     const message = transition.from === transition.to
       ? 'Signals saved.'
       : `Signals saved. Attention changed from ${attentionLabels[transition.from]} to ${attentionLabels[transition.to]}.`;
-    confirmChange(message);
+    confirmChange(message, persisted);
   }
 
   function completeFollowUp() {
     if (!plan || plan.status === 'completed') return;
 
-    saveWorkspace({
+    const persisted = saveWorkspace({
       ...workspace,
       [account.id]: { ...workspace[account.id], plan: { ...plan, status: 'completed' } },
     });
-    confirmChange('Owner follow-up recorded in the simulation.');
+    confirmChange('Owner follow-up recorded in the simulation.', persisted);
   }
 
   return (
